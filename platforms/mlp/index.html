@@ -6452,7 +6452,7 @@ The home directory has 50 GB of capacity, and is intended for configuration, sma
 <h3 id="scratch">Scratch<a class="headerlink" href="#scratch" title="Permanent link">&para;</a></h3>
 <p>Scratch filesystems provide temporary storage for high-performance I/O for executing jobs.
 Use scratch to store datasets that will be accessed by jobs, and for job output.
-Scratch is per user - each user gets separate scratch path and quota.</p>
+Scratch is per user - each user gets separate scratch path and quota, which you can check with the <a class="autorefs autorefs-internal" title="Checking quota" href="../../storage/filesystems/#checking-quota"><code>quota</code></a> command.</p>
 <ul>
 <li>The environment variable <code>SCRATCH=/iopsstor/scratch/cscs/$USER</code> is set automatically when you log into a system of the ML platform, and can be used as a shortcut to access scratch.</li>
 <li>There is an additional scratch path mounted on <a class="autorefs autorefs-internal" href="../../alps/storage/#capstor">Capstor</a> at <code>/capstor/scratch/cscs/$USER</code>.</li>

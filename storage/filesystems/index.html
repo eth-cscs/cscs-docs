@@ -6821,12 +6821,36 @@ If you no longer need the environments stored there, you can safely remove them 
 </div>
 <h3 id="quota_1">Quota<a class="headerlink" href="#quota_1" title="Permanent link">&para;</a></h3>
 <p>A <a class="autorefs autorefs-internal" title="Quota" href="./#ref-storage-quota-types">soft quota</a> is enforced on the Scratch file system, with a grace period to allow data transfer.</p>
-<p>Every user gets the following <a class="autorefs autorefs-internal" title="Quota" href="./#quota_3">quota</a>:</p>
-<ul>
-<li>150 TB of disk space;</li>
-<li>1 million inodes;</li>
-<li>and a soft quota grace period of two weeks.</li>
-</ul>
+<p>The <a class="autorefs autorefs-internal" title="Quota" href="./#quota_3">quota</a> limits on each Scratch file system are:</p>
+<table>
+<thead>
+<tr>
+<th>Scratch file system</th>
+<th>disk space</th>
+<th>inodes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="autorefs autorefs-internal" href="../../alps/storage/#capstor">Capstor</a> (<code>/capstor/scratch</code>)</td>
+<td>150 TB</td>
+<td>1 million</td>
+</tr>
+<tr>
+<td><a class="autorefs autorefs-internal" href="../../alps/storage/#ritom">Ritom</a> (<code>/ritom/scratch</code>)</td>
+<td>300 TB</td>
+<td>10 million</td>
+</tr>
+<tr>
+<td><a class="autorefs autorefs-internal" href="../../alps/storage/#iopsstor">Iopsstor</a> (<code>/iopsstor/scratch</code>)</td>
+<td>50 TB</td>
+<td>50 million</td>
+</tr>
+</tbody>
+</table>
+<p>Which of these file systems is available depends on the platform and cluster.
+Use the command <a class="autorefs autorefs-internal" title="Checking quota" href="./#checking-quota"><code>quota</code></a> to see the limits and usage for the paths that you have access to.</p>
+<p>The soft quota grace period is two weeks.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p>In order to prevent a degradation of the file system performance, please check your disk space and inode usage with the command <a class="autorefs autorefs-internal" title="Checking quota" href="./#checking-quota"><code>quota</code></a>.
@@ -6937,7 +6961,7 @@ If you are in multiple projects, information for the <a class="autorefs autorefs
 </span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="go">+------------------------------------+--------+--------+------+---------+--------+------+-------------+----------+------+----------+-----------+------+-------------+</span>
 </span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="go">| Directory                          | FS     |   Used |    % |   Grace |   Used |    % | Quota limit |     Used |    % |    Grace |      Used |    % | Files limit |</span>
 </span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="go">+------------------------------------+--------+--------+------+---------+--------+------+-------------+----------+------+----------+-----------+------+-------------+</span>
-</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="go">| /iopsstor/scratch/cscs/user        | lustre |  32.0G |    - |       - |      - |    - |           - |     7746 |    - |        - |         - |    - |           - |</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="go">| /iopsstor/scratch/cscs/user        | lustre |  32.0G |  0.1 |       - |      - |    - |       50.0T |     7746 |  0.0 |        - |         - |    - |    50000000 |</span>
 </span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="go">| /capstor/users/cscs/user           | lustre |   3.2G |  6.4 |       - |      - |    - |       50.0G |    14471 |  2.9 |        - |         - |    - |      500000 |</span>
 </span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="go">| /capstor/store/cscs/director2/g33  | lustre |   1.9T |  1.3 |       - |      - |    - |      150.0T |   146254 | 14.6 |        - |         - |    - |     1000000 |</span>
 </span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="go">| /capstor/store/cscs/cscs/csstaff   | 263.9T | 88.0 |      - |    - |      300.0T | 18216778 | 91.1 |         - |    - |    20000000 |</span>

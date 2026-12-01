@@ -75,7 +75,7 @@ Every user has a home path (`$HOME`) mounted at `/users/$USER` on the [Vadret](<
 
 ### Scratch
 
-Scratch filesystems provide temporary storage for high-performance I/O for executing jobs. Use scratch to store datasets that will be accessed by jobs, and for job output. Scratch is per user - each user gets separate scratch path and quota.
+Scratch filesystems provide temporary storage for high-performance I/O for executing jobs. Use scratch to store datasets that will be accessed by jobs, and for job output. Scratch is per user - each user gets separate scratch path and quota, which you can check with the [`quota`](<https://docs.cscs.ch/storage/filesystems/index.md#checking-quota> "Checking quota") command.
 
 - The environment variable `SCRATCH=/iopsstor/scratch/cscs/$USER` is set automatically when you log into a system of the ML platform, and can be used as a shortcut to access scratch.
 - There is an additional scratch path mounted on [Capstor](<https://docs.cscs.ch/alps/storage/index.md#capstor>) at `/capstor/scratch/cscs/$USER`.
