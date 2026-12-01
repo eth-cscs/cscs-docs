@@ -38,7 +38,7 @@ Subscribe to the Alps Accounting API in the [Developer Portal][ref-devportal-sub
 1. Generate the [production keys][ref-devportal-generate-keys] for the application.             
 ![FirecREST production keys](../images/services/devportal-keys.png)
 
-1. Click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application:
+1. Select the `FIRECREST` tab, not `CSCS REALM`, and click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application:
 ![FirecREST existing keys](../images/services/devportal-generate-keys.png)
 
 
@@ -91,6 +91,7 @@ curl -s -X GET "https://api.cscs.ch/alps-accounting/v2/compute/usage/day?from=20
 !!! warning
     Store the *Consumer Key*, *Consumer Secret* and access tokens in a secure location such as a password manager or CI/CD secret store.
     Never commit them to repositories or expose them in logs.
+    To keep the keys on your computer, see [storing your keys][ref-devportal-store-keys].
 
 [](){#ref-alps-accounting-api-limits}
 ## Request limits

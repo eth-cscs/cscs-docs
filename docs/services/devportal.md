@@ -79,6 +79,13 @@ Once the Application is created, create the Production Keys by clicking on `Prod
 
 ![FirecREST production keys](../images/services/devportal-keys.png)
 
+The page can have more than one tab, and may open on the `CSCS REALM` tab.
+Select the `FIRECREST` tab.
+
+!!! warning "Use the `FIRECREST` tab, not `CSCS REALM`"
+    The `CSCS REALM` tab shows the message `Production Key and Secret is not generated for this application`, and has a `PROVIDE EXISTING OAUTH KEYS` button instead of `Generate Keys`.
+    Keys can only be generated on the `FIRECREST` tab, and those are the keys to use for all APIs.
+
 Click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application:
 
 ![FirecREST existing keys](../images/services/devportal-generate-keys.png)
@@ -88,8 +95,49 @@ Once the keys are generated, you will see the pair `Consumer Key` (also known as
 ![FirecREST keys](../images/services/devportal-keys-overview.png)
 
 !!! note
-    At the moment, only FirecREST keys are available.
+    At the moment, only FirecREST keys, those of the `FIRECREST` tab, are available.
     The keys belong to the `firecrest-clients` realm of the CSCS IdP, so access tokens have to be [requested from that realm][ref-devportal-token], using the `Token Endpoint` shown under `Key Configurations`.
+
+[](){#ref-devportal-store-keys}
+### Storing your keys
+
+Keep the keys of each application in a file that only you can read, outside of any git repository.
+CSCS tools and [agent skills][ref-agents] look for them in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set:
+
+| Path | Mode | Contents |
+|------|------|----------|
+| `~/.config/cscs/api-keys/` | `700` | one file for each application |
+| `~/.config/cscs/api-keys/default.env` | `600` | the keys of your application |
+
+Create the file before you put the keys in it, so that they are never in a file that others can read:
+
+```bash title="create an empty key file that only you can read"
+mkdir -p ~/.config/cscs/api-keys
+chmod 700 ~/.config/cscs/api-keys
+touch ~/.config/cscs/api-keys/default.env
+chmod 600 ~/.config/cscs/api-keys/default.env
+```
+
+Then open the file in an editor, and paste the keys after the `=` signs, without spaces or quotes:
+
+```bash title="~/.config/cscs/api-keys/default.env"
+CSCS_CLIENT_ID=<CONSUMER_KEY>
+CSCS_CLIENT_SECRET=<CONSUMER_SECRET>
+```
+
+The file can be read by `docker run --env-file` and `podman run --env-file`, and by a shell.
+Reading the keys from the file, instead of typing them in a command, keeps them out of the history of your shell:
+
+```bash title="request an access token with the stored keys"
+set -a; source ~/.config/cscs/api-keys/default.env; set +a
+export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
+    -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
+    --data "grant_type=client_credentials" | jq -r .access_token)
+```
+
+!!! agents "Let a coding agent guide you"
+    The [`cscs-api-keys` agent skill][ref-agents-skills] guides you through creating and storing the keys, and checks the permissions of the file before every use.
+    You paste the keys into the file yourself: the agent does not ask for them, and does not read them.
 
 [](){#ref-devportal-subscribe}
 ### Subscribe to an API
@@ -144,6 +192,7 @@ Back on the Subscription Management page, you can review your active subscriptio
 
 ![Devportal subscription management](../images/services/devportal-api-subscriptions-management.png)
 
+[](){#ref-devportal-regenerate-keys}
 ### Regenerate production keys
 
 It's a good practice to rotate or regenerate the production keys of your application to increase security.
@@ -185,6 +234,15 @@ The information exposed in the overview view is:
 Clicking in the left option `Documents` the user will be able to see the API reference with examples:
 
 ![Devportal apis reference](../images/services/devportal-api-docs.png)
+
+## Known issues
+
+??? warning "`Invalid client or Invalid client credentials`"
+    The CSCS identity provider answers a [request for an access token][ref-devportal-token] with this message when it does not know the pair of keys.
+
+    * Check that the Consumer Key and the Consumer Secret were copied completely, are not swapped, and have no spaces or quotes around them.
+    * If the keys were [regenerated][ref-devportal-regenerate-keys] since you stored them, the old keys no longer work: store the new ones.
+    * If you copied the command of the `CURL TO GENERATE ACCESS TOKEN` button, replace the placeholder `Base64(consumer-key:consumer-secret)`, as explained in [request an access token][ref-devportal-token].
 
 ## Further information
 

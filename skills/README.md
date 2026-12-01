@@ -52,6 +52,16 @@ Optional. It names the files from elsewhere in the repository that the skill nee
 * Add the skill to the table on `docs/agents/index.md`.
 * Run `./build` and `python3 -m unittest discover -s skills/tests`.
 
+## Skills that need API keys
+
+A skill that calls a CSCS API does not handle the keys of the Developer Portal itself: it depends on `cscs-api-keys`.
+
+* In its `SKILL.md`, tell the agent to run commands with `../cscs-api-keys/scripts/keys.py exec -- <command>`, relative to the directory of the skill, and to install and follow `cscs-api-keys` if that script is missing or `keys.py verify` fails.
+* `exec` sets `CSCS_CLIENT_ID`, `CSCS_CLIENT_SECRET`, `CSCS_ACCESS_TOKEN` and `CSCS_TOKEN_URL` for the command.
+  A tool that expects other names is given them in the instructions or a wrapper of the skill that uses it; don't add the names of other tools to `keys.py`.
+* `keys.py` has no command that prints a secret or a token, and none may be added.
+  Its tests are in `skills/tests/test_keys.py`.
+
 ## History
 
 `build-uenv-stackinator` and `cscs-ci` were first developed in [eth-cscs/agent-skills](https://github.com/eth-cscs/agent-skills), and moved here at its commit `300e5ac` (2026-11-06).

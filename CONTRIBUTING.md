@@ -273,6 +273,18 @@ We have two custom admonitions for "todo" and "under-construction".
 
 When writing docs, we prefer to structure the docs as though they were "complete" or documenting a "complete service", and mark the parts that are missing. This ensures that the structure of pages does not change as much over time, and to ensure that missing documentation is clearly marked and less likely to be forgotten or brushed under the carpet.
 
+### agents admonitions
+
+Use the `agents` admonition, which has a robot head as its icon, for content about coding agents:
+
+* to point to an [agent skill](https://docs.cscs.ch/agents/) that helps with the task that a page documents;
+* for instructions that are written for an agent to follow, such as those for installing the skills.
+
+```
+!!! agents "Let a coding agent guide you"
+    The `cscs-api-keys` agent skill guides you through creating and storing the keys.
+```
+
 ### change admonitions
 
 Use the `change` admonition to log updates to clusters or services, at the top of the relevant section.

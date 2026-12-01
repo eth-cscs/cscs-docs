@@ -471,6 +471,20 @@ As a placeholder for documentation that needs to be written.
         Add some common error messages and how to fix them.
     ```
 
+#### Agents
+
+For content about coding agents: an [agent skill][ref-agents] that helps with the task on the page, or instructions that are written for an agent to follow.
+
+=== "Rendered"
+    !!! agents "Let a coding agent guide you"
+        The `cscs-api-keys` agent skill guides you through creating and storing the keys.
+
+=== "Markdown"
+    ```
+    !!! agents "Let a coding agent guide you"
+        The `cscs-api-keys` agent skill guides you through creating and storing the keys.
+    ```
+
 ### Code blocks
 
 Use [code blocks](https://zensical.org/docs/authoring/code-blocks/) when you want to display monospace text in a programming language, terminal output, configuration files etc.
