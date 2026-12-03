@@ -27,7 +27,7 @@ It needs Python 3.6 or later and nothing else, and it does not run on Windows ou
 | `keys.py verify [name]` | Requests an access token with the keys. Prints whether it worked, the scope of the token and how long it is valid. |
 | `keys.py exec [name] -- command` | Runs the command with the keys and a fresh access token in its environment. |
 
-The keys of one application of the portal are kept in `~/.config/cscs/api-keys/<name>.env`, or under `$XDG_CONFIG_HOME` if it is set.
+The keys of one application of the portal are kept in `~/.config/cscs/api-keys/<name>.env`, or under `$XDG_CONFIG_HOME/cscs/api-keys/<name>.env` if `$XDG_CONFIG_HOME` is set.
 The name is `default` unless another is given.
 The directory has mode `700` and the file mode `600`.
 
