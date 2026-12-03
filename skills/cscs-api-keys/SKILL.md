@@ -45,7 +45,8 @@ fix:     chmod 600 /home/alice/.config/cscs/api-keys/default.env
 The skill keeps the secret out of the conversation, out of shell history and out of the list of processes, and away from the other users of the computer.
 It cannot hide the secret from you: you run as the user, and can read every file of the user.
 So the protection depends on you following the rules below.
-If the user asks how safe this is, say so in these terms, and do not claim more.
+
+**Tell the user these facts beforehand, and ask for their permission before proceeding after telling them so**
 
 ## Rules
 

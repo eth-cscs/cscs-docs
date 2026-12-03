@@ -116,14 +116,15 @@ Once the keys are generated, you will see the pair `Consumer Key` (also known as
 ### Storing your keys
 
 Keep the keys of each application in a file that only you can read, outside of any git repository.
-CSCS tools and [agent skills][ref-agents] look for them in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set:
+The CSCS [agent skills][ref-agents] look for them in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set.
+This is also the location that we recommend if you use the keys yourself:
 
 | Path | Mode | Contents |
 |------|------|----------|
 | `$XDG_CONFIG_HOME/cscs/api-keys/` | `700` | one file for each application |
 | `$XDG_CONFIG_HOME/cscs/api-keys/default.env` | `600` | the keys of your application |
 
-!!! info "What is `XDG_CONFIG_HOME`?"
+??? info "What is `XDG_CONFIG_HOME`?"
     The [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/) defines a set of `XDG_*` environment variables that tell applications where to look for the files of a user.
     `XDG_CONFIG_HOME` is the directory for configuration files: if it is not set, or is empty, applications use `$HOME/.config`.
     It is set, for example, if you followed the [terminal guide][ref-guides-terminal-arch] to keep separate configuration for the x86 and ARM clusters of Alps.
