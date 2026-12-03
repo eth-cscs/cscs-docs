@@ -60,6 +60,9 @@ A skill that calls a CSCS API does not handle the keys of the Developer Portal i
 * `exec` sets `CSCS_CLIENT_ID`, `CSCS_CLIENT_SECRET`, `CSCS_ACCESS_TOKEN` and `CSCS_TOKEN_URL` for the command.
   A tool that expects other names is given them in the instructions or a wrapper of the skill that uses it; don't add the names of other tools to `keys.py`.
 * `keys.py` has no command that prints a secret or a token, and none may be added.
+* `cscs-api-keys` tells the agent to explain the risks to the user and to ask for permission before it uses the keys.
+  Do not tell the agent to skip that step, and do not repeat it in the other skill.
+* Nothing stops an agent from reading the keys, so say what the skill does with them in its row of the table on `docs/agents/index.md`.
   Its tests are in `skills/tests/test_keys.py`.
 
 ## History

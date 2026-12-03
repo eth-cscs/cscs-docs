@@ -45,6 +45,7 @@ However, even when not running on login nodes other resources are limited and ca
 - submit excessive network requests from Alps.
 
 We recommend running agents either on compute nodes or on your local computer with limited Slurm or FirecREST jobs allowed.
+An agent that uses FirecREST needs your API keys: read about the [risks of giving an agent access to API keys][ref-coding-agents-credentials] first.
 When running on a compute node, [run the agent inside a container][ref-container-engine] with [only necessary directories mounted][ref-ce-edf-reference-mounts] or inside a [uenv][ref-uenv] to give the agent access to build tools and dependencies for your project.
 See the section on [restricting agents][ref-coding-restricting-agents] below for more pointers on restricting coding agents.
 
@@ -224,6 +225,40 @@ We recommend evaluating both for your use case:
 !!! warning "FirecREST submissions are not handled by the above sandboxing tools"
 
     Neither `husk` nor `agent_sandbox` sandbox jobs submitted via FirecREST.
+
+[](){#ref-coding-agents-credentials}
+#### API keys and credentials
+
+An agent runs as you, so unless it is restricted it can read every credential in your home directory.
+That includes your SSH keys, and the [API keys][ref-devportal-prodkeys] of the [Developer Portal][ref-devportal] if you [store them][ref-devportal-store-keys] on the computer where the agent runs.
+A program that has the API keys of an application subscribed to [FirecREST][ref-firecrest] acts on Alps as you: it can submit jobs that are billed to your project, and read, change and delete your files, from any computer, until you [remove the keys][ref-devportal-regenerate-keys].
+
+!!! danger "Instructions do not stop an agent from reading or misusing your keys"
+    The [`cscs-api-keys` agent skill][ref-agents-skills] tells the agent never to read the keys, and to explain the risks and ask for your permission before it uses them.
+    These are instructions, and nothing enforces them.
+    An agent that makes a mistake, or that follows instructions hidden in a file or a web page that it reads, is able to read the keys, to send them to its LLM provider or to another site, and to run any command with them.
+
+Only a sandbox that hides the keys from the agent enforces that the agent does not read them.
+The keys are in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set:
+
+- in a [container][ref-coding-agents-sandboxing-containers], your home directory is not visible unless you mount it: do not add the key directory to the `mounts`;
+- with [bubblewrap][ref-coding-agents-sandboxing-bwrap], hide the key directory in the same way as `$HOME/.ssh` in the example, with `--tmpfs "$HOME/.config/cscs/api-keys"`;
+- with the [permissions][ref-coding-agents-permissions] and the [built-in sandbox][ref-coding-agents-sandboxing-builtin] of your agent, deny read access to the key directory for both the file tools and the commands of the agent.
+
+An agent that cannot read the keys cannot call the API with them, and neither can a skill that it runs.
+In such a sandbox the agent can still write the commands and scripts that call the API.
+Read them, then run them yourself in a terminal outside of the sandbox, where the keys are used to [request an access token][ref-devportal-token].
+This is the setup that we recommend.
+
+If you decide to let an agent use the keys, you accept that it is able to read them.
+Reduce what can go wrong:
+
+- Create a separate application in the Developer Portal for the agent, with its own key file, and [subscribe it][ref-devportal-subscribe] only to the APIs that the task needs.
+  The [Alps Accounting API][ref-alps-accounting-api], for example, only reads usage data, while FirecREST acts with all of your access rights.
+- Review and approve every command that uses the keys yourself.
+  Do not add such commands to the list of commands that the agent may run without asking, and do not run the agent in a mode that skips permission prompts.
+- [Remove the keys][ref-devportal-regenerate-keys] in the Developer Portal when the work is done, and immediately if you suspect that they were exposed.
+- Remember that [sandbox restrictions do not apply to jobs][ref-coding-agents-sandboxing-slurm] that are submitted through FirecREST.
 
 [](){#ref-coding-agents-support}
 ## Getting help

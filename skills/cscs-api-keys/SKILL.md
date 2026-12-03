@@ -44,9 +44,39 @@ fix:     chmod 600 /home/alice/.config/cscs/api-keys/default.env
 
 The skill keeps the secret out of the conversation, out of shell history and out of the list of processes, and away from the other users of the computer.
 It cannot hide the secret from you: you run as the user, and can read every file of the user.
-So the protection depends on you following the rules below.
+So the protection depends on you following the rules below, and nothing enforces them.
 
-**Tell the user these facts beforehand, and ask for their permission before proceeding after telling them so**
+The rules do not reduce a second risk: every command that you run under `keys.py exec` acts on Alps as the user.
+With keys that are subscribed to FirecREST, that includes submitting jobs that are billed to the project of the user, and reading, changing and deleting the files of the user.
+A mistake that you make has the same effect as if the user made it.
+So does an instruction that is hidden in a file, a web page or the answer of an API that you read, if you follow it.
+
+## Asking the user first
+
+Before the first `keys.py` command of a conversation, tell the user the facts below, and ask for their permission to proceed.
+This applies to setting up the keys and to using them, and also when another skill sent you here.
+
+Tell the user, briefly and in plain words:
+
+* what the keys are for: a program that has them acts on Alps as the user, with all of the user's access rights to the APIs that the application is subscribed to;
+* that this skill tells you never to read the keys, and that nothing stops you from reading them: you run as the user, so the protection is only that you follow the rules;
+* that the commands you run with the keys act as the user, and that a mistake or a hidden instruction can make you run the wrong command;
+* that they can reduce the risk, as described at <https://docs.cscs.ch/guides/coding-agents/#api-keys-and-credentials>:
+    * run you in a sandbox that hides the key directory, and run the commands that call the API themselves;
+    * give you the keys of a separate application that is subscribed only to the API that the task needs;
+    * review each command that uses the keys, instead of approving them automatically;
+    * replace the keys when the work is done.
+
+Then ask whether to proceed, and wait for the answer.
+
+* Do not make the risk sound smaller than it is, and do not claim more protection than is described here.
+* Ask once in a conversation, not before every command.
+  Ask again before a command that submits a job, or that changes or deletes data on Alps, unless the user asked for that exact action.
+* If the user says no, run no `keys.py` command.
+  Offer to write the command or the script instead, for the user to read and to run in their own terminal.
+* If there is no user to ask, because you run unattended, do not use the keys unless the instructions that the user gave you say in so many words that you may.
+* If `keys.py` reports that the key directory does not exist or cannot be read, and the user says that they have keys, you are probably in a sandbox that hides them.
+  That is deliberate: do not look for the keys elsewhere, and write the commands for the user to run.
 
 ## Rules
 
@@ -63,7 +93,8 @@ So the protection depends on you following the rules below.
 
 ## Setting up the keys
 
-Start by looking at what is there:
+[Ask the user first](#asking-the-user-first), if you have not done so in this conversation.
+Then look at what is there:
 
 ```console
 $ $SKILL/scripts/keys.py list
@@ -91,7 +122,9 @@ The `Subscriptions` page of an application, in its left panel, lists the APIs th
 * With an application that is not subscribed to the API, skip the next stage, and continue from [subscribing to an API](#subscribing-to-an-api).
 * Without an application, continue with the next stage.
 
-Do not ask the user to create a second application for an API when they have one that they are happy to use: an application can be subscribed to several APIs.
+An application can be subscribed to several APIs, so the user does not need a second application for a second API.
+A separate application for you is still a good idea when it limits what the keys can do: for example one that is subscribed only to the Alps Accounting API, when the other application of the user is subscribed to FirecREST.
+Offer it, and let the user decide.
 
 ### Creating an application
 
@@ -164,7 +197,8 @@ It does not show that the application is subscribed to the API that the user nee
 
 ## Using the keys
 
-Run the command that calls the API under `keys.py exec`.
+[Ask the user first](#asking-the-user-first), if you have not done so in this conversation.
+Then run the command that calls the API under `keys.py exec`.
 It checks the key file, requests a new access token, and runs the command with these variables added to its environment:
 
 | Variable | Value |

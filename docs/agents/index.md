@@ -117,7 +117,8 @@ So there is one copy of each skill, however many agents you use, and the directo
     Read the `SKILL.md` of a skill to see what it asks the agent to do.
     For example, `cscs-cluster-probes` only reads the configuration and state of a cluster, and submits no jobs, while `build-uenv-stackinator` runs builds that can occupy a node for hours.
     `cscs-api-keys` handles credentials: it lets the agent run commands with your API keys, which act on Alps with all of your access rights.
-    It tells the agent never to read the keys or to ask you for them, but an agent that runs as you is able to read any of your files.
+    It tells the agent never to read the keys or to ask you for them, and to ask for your permission before it uses them, but nothing enforces this: an agent that runs as you is able to read any of your files.
+    See [API keys and credentials][ref-coding-agents-credentials] for how to hide the keys from an agent with a sandbox, and for what to do if you let an agent use them.
 
 [](){#ref-agents-update}
 ## Updating and removing skills

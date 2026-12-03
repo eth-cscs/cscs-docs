@@ -153,7 +153,11 @@ The file can be read by `docker run --env-file` and `podman run --env-file`, and
 
 !!! agents "Let a coding agent guide you"
     The [`cscs-api-keys` agent skill][ref-agents-skills] guides you through creating and storing the keys, and checks the permissions of the file before every use.
-    You paste the keys into the file yourself: the agent does not ask for them, and does not read them.
+    You paste the keys into the file yourself: the skill tells the agent not to ask for them, and not to read them.
+
+!!! danger "An agent that can read the key file can leak and misuse your keys"
+    A coding agent runs as you, so it is able to read the key file, whatever its instructions say.
+    Before you run an agent on a computer where your keys are stored, read about [API keys and coding agents][ref-coding-agents-credentials]: we recommend a sandbox that hides the key directory from the agent.
 
 [](){#ref-devportal-token}
 ### Request an access token
