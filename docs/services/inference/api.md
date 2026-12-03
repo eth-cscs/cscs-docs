@@ -401,7 +401,7 @@ claude
 The inference service exposes an OpenCode auto-configuration. It can be accessed with
 `opencode auth login https://api.inference.cscs.ch`, which will automatically configure the CSCS provider
 with all available models. The API key can be pasted with `Shift` + middle-click, or it can be set through
-the environment variable `$CSCS_INFERENCE_API_KEY`.
+the environment variable `CSCS_INFERENCE_API_KEY`.
 
 Once configured, you can choose models configured in the config with `/models` or `Ctrl-X`+`M`.
 
