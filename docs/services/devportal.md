@@ -75,7 +75,7 @@ When finished, click on the `SAVE` button.
 [](){#ref-devportal-generate-keys}
 ### Configuring production keys
 
-Once the Application is created, create the Production Keys by clicking on `Production Keys` in the left panel:
+Once the Application is created, create the production keys by clicking on `Production Keys` in the left panel:
 
 ![FirecREST production keys](../images/services/devportal-keys.png)
 
@@ -106,21 +106,30 @@ CSCS tools and [agent skills][ref-agents] look for them in `$XDG_CONFIG_HOME/csc
 
 | Path | Mode | Contents |
 |------|------|----------|
-| `~/.config/cscs/api-keys/` | `700` | one file for each application |
-| `~/.config/cscs/api-keys/default.env` | `600` | the keys of your application |
+| `$XDG_CONFIG_HOME/cscs/api-keys/` | `700` | one file for each application |
+| `$XDG_CONFIG_HOME/cscs/api-keys/default.env` | `600` | the keys of your application |
+
+!!! info "What is `XDG_CONFIG_HOME`?"
+    The [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/) defines a set of `XDG_*` environment variables that tell applications where to look for the files of a user.
+    `XDG_CONFIG_HOME` is the directory for configuration files: if it is not set, or is empty, applications use `$HOME/.config`.
+    It is set, for example, if you followed the [terminal guide][ref-guides-terminal-arch] to keep separate configuration for the x86 and ARM clusters of Alps.
+
+    Most users do not set it, in which case the keys are in `~/.config/cscs/api-keys/`.
+    The examples below use `${XDG_CONFIG_HOME:-$HOME/.config}`, which the shell expands to the value of `XDG_CONFIG_HOME` if it is set, and to `$HOME/.config` otherwise.
 
 Create the file before you put the keys in it, so that they are never in a file that others can read:
 
 ```bash title="create an empty key file that only you can read"
-mkdir -p ~/.config/cscs/api-keys
-chmod 700 ~/.config/cscs/api-keys
-touch ~/.config/cscs/api-keys/default.env
-chmod 600 ~/.config/cscs/api-keys/default.env
+keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
+mkdir -p "$keys"
+chmod 700 "$keys"
+touch "$keys/default.env"
+chmod 600 "$keys/default.env"
 ```
 
 Then open the file in an editor, and paste the keys after the `=` signs, without spaces or quotes:
 
-```bash title="~/.config/cscs/api-keys/default.env"
+```bash title="$XDG_CONFIG_HOME/cscs/api-keys/default.env"
 CSCS_CLIENT_ID=<CONSUMER_KEY>
 CSCS_CLIENT_SECRET=<CONSUMER_SECRET>
 ```
@@ -129,7 +138,8 @@ The file can be read by `docker run --env-file` and `podman run --env-file`, and
 Reading the keys from the file, instead of typing them in a command, keeps them out of the history of your shell:
 
 ```bash title="request an access token with the stored keys"
-set -a; source ~/.config/cscs/api-keys/default.env; set +a
+keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
+set -a; source "$keys/default.env"; set +a
 export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
     -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
     --data "grant_type=client_credentials" | jq -r .access_token)
