@@ -613,7 +613,7 @@ RUN apt-get -yqq update && apt-get -yqq upgrade \
 
 It is possible to use CI’s mechanisms to build a container image manually providing a `Dockerfile`, or even a full build context with a `Dockerfile`. For reproducibility one should aim to use a code versioning system like `git`, but for debugging a manual API call might not pollute the code history so much.
 
-To use the API endpoint you need to create API credentials (one time setup) using the developer portal. Please follow [this guide](<https://docs.cscs.ch/services/devportal/index.md#developer-portal> "Developer Portal"). To be able to use manual API container builds you must subscribe your application to the `ciext-container-builder` API.
+To use the API endpoint you need to create API credentials (one time setup) using the developer portal. Follow the [Developer Portal guide](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>) to [create an application](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application"), [generate its keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys"), and [store the keys](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on your computer. To be able to use manual API container builds you must subscribe your application to the `ciext-container-builder` API.
 
 After your application is created the tab `APIs` will appear at the top of the developer portal, which allows you to inspect the API for `ciext-container-builder`. The section `Documents` is very helpful as it contains the endpoint documentation for `/container/build POST`. Refer to the documentation there for all parameters.
 
@@ -632,7 +632,7 @@ The endpoint can work in two different modes:
 > $ ACCESS_TOKEN="$(curl  -u <your-consumer-key>:<your-consumer-secret> --silent -X POST https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token -d "grant_type=client_credentials" | jq -r '.access_token')"
 > ```
 >
-> The token is stored in the variable ACCESS\_TOKEN. This token has only a short validity, so you need to create a fresh access token, whenever the current one becomes invalid (about 5 minutes validity).
+> The token is stored in the variable ACCESS\_TOKEN. This token has only a short validity, so you need to create a fresh access token, whenever the current one becomes invalid (about 5 minutes validity). See [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token") in the Developer Portal guide for more details, including how to read the keys from a file instead of typing them in the command.
 
 > [!NOTE]
 >

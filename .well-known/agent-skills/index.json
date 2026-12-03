@@ -16,6 +16,13 @@
       "digest": "sha256:4ef5dad7f32a7286ab32930fae3a6810aa324201a21f9ab8a8620f4f2298b0f3"
     },
     {
+      "name": "cscs-api-keys",
+      "type": "archive",
+      "description": "Set up and use API keys of the CSCS Developer Portal, developer.cscs.ch (Consumer Key and Consumer Secret, also called client ID and client secret). It has two uses. Setting up: guide the user through creating the keys in the portal, storing them on their computer with safe permissions, and checking that they work, without the secret passing through the conversation. Using: run a command that calls a CSCS API, such as FirecREST (f7t) or the Alps Accounting API, with the stored keys and a fresh access token, without reading the keys. Use it when the user needs keys or credentials for a CSCS API, when a task or another skill has to call a CSCS API, when a request fails with 'Invalid client or Invalid client credentials', or when the user wants to rotate or remove their keys.",
+      "url": "cscs-api-keys.tar.gz",
+      "digest": "sha256:686d3a0176276dbd60ee9ce9c8e01a39877b27d718cba54dc59098d9fed4622f"
+    },
+    {
       "name": "cscs-ci",
       "type": "archive",
       "description": "Load when dealing with CSCS CI: checking status, fetching CI logs, triggering pipelines (cscs-ci run), writing CI config, or encountering GitLab mirror URLs.",

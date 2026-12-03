@@ -14,6 +14,12 @@ Each skill is a directory in `skills/` in the [Agent Skills](<https://agentskill
 
 A skill can use files from elsewhere in the repository, which are copied into it when it is published. The `cscs-cluster-probes` skill, for example, carries a copy of `probes/probe.sh`, so that users do not need a copy of this repository to run it.
 
+## Skills that call a CSCS API
+
+A skill that calls a CSCS API, such as FirecREST, needs the [API keys](<https://docs.cscs.ch/services/devportal/index.md#production-keys> "Production keys") of the user. Such a skill does not ask for the keys, read them or store them itself: it depends on the `cscs-api-keys` skill, which [stores them](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") in one place for all skills, and refuses to use a key file with unsafe permissions.
+
+The skills are installed next to each other, so a skill finds the script of `cscs-api-keys` at `../cscs-api-keys/scripts/keys.py`, relative to its own directory. It runs its commands with `keys.py exec -- <command>`, which gives the command the keys and a new access token in the variables `CSCS_CLIENT_ID`, `CSCS_CLIENT_SECRET`, `CSCS_ACCESS_TOKEN` and `CSCS_TOKEN_URL`. If the script is missing, or `keys.py verify` fails, the skill tells the agent to install and follow `cscs-api-keys` first.
+
 ## How skills are published
 
 The site is built by the `build` script in the root of the repository, which CI runs for every pull request and every change to `main`:

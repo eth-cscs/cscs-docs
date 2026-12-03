@@ -6307,6 +6307,10 @@ They work in the same way whether the agent runs on Alps, or on your own compute
 <td><code>cscs-ci</code></td>
 <td>Works with <a class="autorefs autorefs-internal" title="Continuous Integration / Continuous Deployment (CI/CD)" href="../services/cicd/#continuous-integration-continuous-deployment-cicd">CSCS CI/CD</a>: checking the status of pipelines, fetching their logs, triggering them from pull requests, and writing their configuration.</td>
 </tr>
+<tr>
+<td><code>cscs-api-keys</code></td>
+<td>Sets up and uses the API keys of the <a class="autorefs autorefs-internal" href="../services/devportal/#developer-portal">Developer Portal</a>: guides you through creating the keys, <a class="autorefs autorefs-internal" title="Storing your keys" href="../services/devportal/#storing-your-keys">stores them</a> with safe permissions, checks that they work, and runs commands that call a CSCS API with them.</td>
+</tr>
 </tbody>
 </table>
 <p>See <a class="autorefs autorefs-internal" title="Publishing agent skills" href="../contributing/skills/#publishing-agent-skills">publishing agent skills</a> for how the skills are built and published.
@@ -6344,7 +6348,7 @@ It is linked from the directory where your agent looks for skills:</p>
 <div class="language-text highlight"><span class="filename">request to the agent</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Install the CSCS agent skills, following https://docs.cscs.ch/agents/.
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>Tell me what you will install and where, and ask me before you change anything.
 </span></code></pre></div>
-<div class="admonition info">
+<div class="admonition agents">
 <p class="admonition-title">Instructions for agents</p>
 <ul>
 <li>Read the index of skills at <code>../.well-known/agent-skills/index.json</code>, relative to the URL of this page.
@@ -6407,7 +6411,10 @@ Linking the directories of your agents to that copy, instead of to a copy in you
 <p class="admonition-title">Warning</p>
 <p>You are responsible for what an agent does with a skill, as with any <a class="autorefs autorefs-internal" title="Using coding agents on Alps" href="../guides/coding-agents/#using-coding-agents-on-alps">other action of a coding agent</a>.
 Read the <code>SKILL.md</code> of a skill to see what it asks the agent to do.
-For example, <code>cscs-cluster-probes</code> only reads the configuration and state of a cluster, and submits no jobs, while <code>build-uenv-stackinator</code> runs builds that can occupy a node for hours.</p>
+For example, <code>cscs-cluster-probes</code> only reads the configuration and state of a cluster, and submits no jobs, while <code>build-uenv-stackinator</code> runs builds that can occupy a node for hours.
+<code>cscs-api-keys</code> handles credentials: it lets the agent run commands with your API keys, which act on Alps with all of your access rights.
+It tells the agent never to read the keys or to ask you for them, and to ask for your permission before it uses them, but nothing enforces this: an agent that runs as you is able to read any of your files.
+See <a class="autorefs autorefs-internal" href="../guides/coding-agents/#api-keys-and-credentials">API keys and credentials</a> for how to hide the keys from an agent with a sandbox, and for what to do if you let an agent use them.</p>
 </div>
 <p><a href="" id="ref-agents-update"></a></p>
 <h2 id="updating-and-removing-skills">Updating and removing skills<a class="headerlink" href="#updating-and-removing-skills" title="Permanent link">&para;</a></h2>
@@ -6421,7 +6428,7 @@ Updating a skill replaces its directory, and with it any changes that you made t
 <div class="language-text highlight"><span class="filename">request to the agent</span><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>Update the CSCS agent skills, following https://docs.cscs.ch/agents/.
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>Show me what has changed, and ask me before you change anything.
 </span></code></pre></div>
-<div class="admonition info">
+<div class="admonition agents">
 <p class="admonition-title">Instructions for agents</p>
 <ul>
 <li>Read the index of skills, and find the directory of the skills, <code>&lt;skills&gt;</code>, as for <a class="autorefs autorefs-internal" title="Installing skills" href="./#installing-skills">installing them</a>.

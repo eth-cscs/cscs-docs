@@ -2750,7 +2750,7 @@ Every client has a client ID (Consumer Key) and a secret (Consumer Secret) that 
 >      --data "client_secret=<client_secret>"
 > ```
 
-You can manage your client application on the [CSCS Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>).
+Clients are managed on the [CSCS Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>). The Developer Portal guide explains how to [create a client](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application"), [generate its keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys"), [store the keys](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on your computer, and use them to [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token").
 
 To use your client credentials to access FirecREST, follow the [API documentation](<https://eth-cscs.github.io/firecrest-v2/openapi>).
 
@@ -6385,7 +6385,7 @@ We ask *not* running agents on login nodes because of the potential for unintend
 - overload the Slurm scheduler with many small jobs, or
 - submit excessive network requests from Alps.
 
-We recommend running agents either on compute nodes or on your local computer with limited Slurm or FirecREST jobs allowed. When running on a compute node, [run the agent inside a container](<https://docs.cscs.ch/software/container-engine/index.md#container-engine> "Container Engine") with [only necessary directories mounted](<https://docs.cscs.ch/software/container-engine/edf/index.md#mounts>) or inside a [uenv](<https://docs.cscs.ch/software/uenv/index.md#uenv>) to give the agent access to build tools and dependencies for your project. See the section on [restricting agents](<https://docs.cscs.ch/guides/coding-agents/index.md#restricting-agents> "Restricting agents") below for more pointers on restricting coding agents.
+We recommend running agents either on compute nodes or on your local computer with limited Slurm or FirecREST jobs allowed. An agent that uses FirecREST needs your API keys: read about the [risks of giving an agent access to API keys](<https://docs.cscs.ch/guides/coding-agents/index.md#api-keys-and-credentials> "API keys and credentials") first. When running on a compute node, [run the agent inside a container](<https://docs.cscs.ch/software/container-engine/index.md#container-engine> "Container Engine") with [only necessary directories mounted](<https://docs.cscs.ch/software/container-engine/edf/index.md#mounts>) or inside a [uenv](<https://docs.cscs.ch/software/uenv/index.md#uenv>) to give the agent access to build tools and dependencies for your project. See the section on [restricting agents](<https://docs.cscs.ch/guides/coding-agents/index.md#restricting-agents> "Restricting agents") below for more pointers on restricting coding agents.
 
 > [!NOTE]
 >
@@ -6534,6 +6534,31 @@ Two early-stage projects aim to make the sandbox apply both on the login node an
 > **FirecREST submissions are not handled by the above sandboxing tools**
 >
 > Neither `husk` nor `agent_sandbox` sandbox jobs submitted via FirecREST.
+
+#### API keys and credentials
+
+An agent runs as you, so unless it is restricted it can read every credential in your home directory. That includes your SSH keys, and the [API keys](<https://docs.cscs.ch/services/devportal/index.md#production-keys> "Production keys") of the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>) if you [store them](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on the computer where the agent runs. A program that has the API keys of an application subscribed to [FirecREST](<https://docs.cscs.ch/access/firecrest/index.md#firecrest>) acts on Alps as you: it can submit jobs that are billed to your project, and read, change and delete your files, from any computer, until you [remove the keys](<https://docs.cscs.ch/services/devportal/index.md#regenerate-production-keys> "Regenerate production keys").
+
+> [!CAUTION]
+>
+> **Instructions do not stop an agent from reading or misusing your keys**
+>
+> The [`cscs-api-keys` agent skill](<https://docs.cscs.ch/agents/index.md#available-skills> "Available skills") tells the agent never to read the keys, and to explain the risks and ask for your permission before it uses them. These are instructions, and nothing enforces them. An agent that makes a mistake, or that follows instructions hidden in a file or a web page that it reads, is able to read the keys, to send them to its LLM provider or to another site, and to run any command with them.
+
+Only a sandbox that hides the keys from the agent enforces that the agent does not read them. The keys are in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set:
+
+- in a [container](<https://docs.cscs.ch/guides/coding-agents/index.md#running-an-agent-in-a-container> "Running an agent in a container"), your home directory is not visible unless you mount it: do not add the key directory to the `mounts`;
+- with [bubblewrap](<https://docs.cscs.ch/guides/coding-agents/index.md#sandboxing-with-bubblewrap> "Sandboxing with bubblewrap"), hide the key directory in the same way as `$HOME/.ssh` in the example, with `--tmpfs "$HOME/.config/cscs/api-keys"`;
+- with the [permissions](<https://docs.cscs.ch/guides/coding-agents/index.md#restricting-agent-permissions> "Restricting agent permissions") and the [built-in sandbox](<https://docs.cscs.ch/guides/coding-agents/index.md#built-in-sandboxing> "Built-in sandboxing") of your agent, deny read access to the key directory for both the file tools and the commands of the agent.
+
+An agent that cannot read the keys cannot call the API with them, and neither can a skill that it runs. In such a sandbox the agent can still write the commands and scripts that call the API. Read them, then run them yourself in a terminal outside of the sandbox, where the keys are used to [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token"). This is the setup that we recommend.
+
+If you decide to let an agent use the keys, you accept that it is able to read them. Reduce what can go wrong:
+
+- Create a separate application in the Developer Portal for the agent, with its own key file, and [subscribe it](<https://docs.cscs.ch/services/devportal/index.md#subscribe-to-an-api> "Subscribe to an API") only to the APIs that the task needs. The [Alps Accounting API](<https://docs.cscs.ch/services/alps-accounting-api/index.md#alps-accounting-api>), for example, only reads usage data, while FirecREST acts with all of your access rights.
+- Review and approve every command that uses the keys yourself. Do not add such commands to the list of commands that the agent may run without asking, and do not run the agent in a mode that skips permission prompts.
+- [Remove the keys](<https://docs.cscs.ch/services/devportal/index.md#regenerate-production-keys> "Regenerate production keys") in the Developer Portal when the work is done, and immediately if you suspect that they were exposed.
+- Remember that [sandbox restrictions do not apply to jobs](<https://docs.cscs.ch/guides/coding-agents/index.md#sandboxing-slurm-jobs> "Sandboxing Slurm jobs") that are submitted through FirecREST.
 
 ## Getting help
 
@@ -23490,65 +23515,16 @@ Any user can query their own compute and storage consumption, and PIs and deputy
 
 ## Getting access
 
-Subscribe to the Alps Accounting API in the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#subscribe-to-an-api> "Subscribe to an API"):
+Access to the API is managed in the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>), where you create an application, subscribe it to the API, and generate the keys that are used to request access tokens. Follow the steps of the Developer Portal guide:
 
-1. Sign in at [developer.cscs.ch](<https://developer.cscs.ch>).
-2. On the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>) click on the tab “Applications” ![FirecREST Main Page](<https://docs.cscs.ch/images/services/devportal-apis.png>)
-3. Click on “ADD NEW APPLICATION” to create a new [application](<https://docs.cscs.ch/services/devportal/index.md#application> "Application") (or reuse an existing one). ![Create New App](<https://docs.cscs.ch/images/services/devportal-create-new-app.png>)
-4. Subscribe the application to the **Alps Accounting API** and choose the desired version.
+1. [Create an application](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application"), or reuse an existing one.
+2. [Subscribe the application](<https://docs.cscs.ch/services/devportal/index.md#subscribe-to-an-api> "Subscribe to an API") to the **Alps Accounting API**, choosing the version of the API and the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs").
 
-   (4.a) click on the `Subscriptions` option on the left panel
+   ![Devportal subscriptions](<https://docs.cscs.ch/images/services/alps-accounting-api-subscriptions.png>)
+3. [Generate the production keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys") of the application, and [store them](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on your computer.
+4. [Request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token>), and store it in the `ACCESS_TOKEN` environment variable, which is used by the examples on this page.
 
-   (4.b) click the `SUBSCRIBE` button
-
-   (4.c) choose the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API. ![Devportal subscriptions](<https://docs.cscs.ch/images/services/alps-accounting-api-subscriptions.png>)
-5. Generate the [production keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys") for the application.  
-   ![FirecREST production keys](<https://docs.cscs.ch/images/services/devportal-keys.png>)
-6. Click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application: ![FirecREST existing keys](<https://docs.cscs.ch/images/services/devportal-generate-keys.png>)
-
-## Authentication
-
-Once the keys are generated, you will see the pair `Consumer Key` (also known as “client id”) and `Consumer Secret` (also known as “client secret”).
-
-![FirecREST keys](<https://docs.cscs.ch/images/services/devportal-keys-overview.png>)
-
-> [!NOTE]
->
-> At the moment, only FIRECREST keys are available for the users
-
-Exchange the credentials of your application for a short-lived access token, then include the token in the `Authorization` header of every request.
-
-Request a token from the `firecrest-clients` realm of the CSCS identity provider, passing the *Consumer Key* as the user name and the *Consumer Secret* as the password with the `-u` option of `curl`:
-
-request an access token
-
-```console
-$ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq
-{
-  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6...",
-  "expires_in": 300,
-  "refresh_expires_in": 0,
-  "token_type": "Bearer",
-  "not-before-policy": 0,
-  "scope": "firecrest firecrest-v2 profile email"
-}
-```
-
-The `access_token` field of the response is the token. It is valid for 5 minutes (`expires_in` is in seconds), after which a new token has to be requested.
-
-Store the token in the `ACCESS_TOKEN` environment variable, which is used by the examples on this page:
-
-store the token in the ACCESS\_TOKEN environment variable
-
-```bash
-export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq -r .access_token)
-```
-
-Use the token in subsequent requests:
+The token is valid for 5 minutes, after which a new token has to be requested. Include it in the `Authorization` header of every request:
 
 call the API with a Bearer token
 
@@ -23557,13 +23533,9 @@ curl -s -X GET "https://api.cscs.ch/alps-accounting/v2/compute/usage/day?from=20
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
-> [!WARNING]
->
-> Store the *Consumer Key*, *Consumer Secret* and access tokens in a secure location such as a password manager or CI/CD secret store. Never commit them to repositories or expose them in logs.
-
 ## Request limits
 
-The number of requests that an application can make is limited by the requests per minute chosen when [creating the application](<https://docs.cscs.ch/services/devportal/index.md#application> "Application") and by the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") of the subscription. The quota is shared by all of the APIs that the application is subscribed to.
+The number of requests that an application can make is limited by the requests per minute chosen when [creating the application](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application") and by the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") of the subscription. The quota is shared by all of the APIs that the application is subscribed to.
 
 When the quota is exceeded, the API responds with the HTTP status `429` and the following message:
 
@@ -24515,7 +24487,7 @@ RUN apt-get -yqq update && apt-get -yqq upgrade \
 
 It is possible to use CI’s mechanisms to build a container image manually providing a `Dockerfile`, or even a full build context with a `Dockerfile`. For reproducibility one should aim to use a code versioning system like `git`, but for debugging a manual API call might not pollute the code history so much.
 
-To use the API endpoint you need to create API credentials (one time setup) using the developer portal. Please follow [this guide](<https://docs.cscs.ch/services/devportal/index.md#developer-portal> "Developer Portal"). To be able to use manual API container builds you must subscribe your application to the `ciext-container-builder` API.
+To use the API endpoint you need to create API credentials (one time setup) using the developer portal. Follow the [Developer Portal guide](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>) to [create an application](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application"), [generate its keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys"), and [store the keys](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on your computer. To be able to use manual API container builds you must subscribe your application to the `ciext-container-builder` API.
 
 After your application is created the tab `APIs` will appear at the top of the developer portal, which allows you to inspect the API for `ciext-container-builder`. The section `Documents` is very helpful as it contains the endpoint documentation for `/container/build POST`. Refer to the documentation there for all parameters.
 
@@ -24534,7 +24506,7 @@ The endpoint can work in two different modes:
 > $ ACCESS_TOKEN="$(curl  -u <your-consumer-key>:<your-consumer-secret> --silent -X POST https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token -d "grant_type=client_credentials" | jq -r '.access_token')"
 > ```
 >
-> The token is stored in the variable ACCESS\_TOKEN. This token has only a short validity, so you need to create a fresh access token, whenever the current one becomes invalid (about 5 minutes validity).
+> The token is stored in the variable ACCESS\_TOKEN. This token has only a short validity, so you need to create a fresh access token, whenever the current one becomes invalid (about 5 minutes validity). See [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token") in the Developer Portal guide for more details, including how to read the keys from a file instead of typing them in the command.
 
 > [!NOTE]
 >
@@ -25401,11 +25373,31 @@ When finished, click on the `SAVE` button.
 >
 > The quota of requests per minute will be shared by all subscribers to the Application over all APIs
 
+### Subscribe to an API
+
+Once you have created your Application, it is time to subscribe it to an API.
+
+To do so:
+
+- (8.a) click on the `Subscriptions` option on the left panel
+- (8.b) click the `SUBSCRIBE APIS` button
+- (8.c) choose the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API.
+
+![Devportal subscriptions](<https://docs.cscs.ch/images/services/devportal-api-subscriptions.png>)
+
 ### Configuring production keys
 
-Once the Application is created, create the Production Keys by clicking on `Production Keys` in the left panel:
+Once the Application is subscribed to an API, create the production keys by clicking on `Production Keys` in the left panel:
 
 ![FirecREST production keys](<https://docs.cscs.ch/images/services/devportal-keys.png>)
+
+The page can have more than one tab, and may open on the `CSCS REALM` tab. Select the `FIRECREST` tab.
+
+> [!WARNING]
+>
+> **Use the `FIRECREST` tab, not `CSCS REALM`**
+>
+> The `CSCS REALM` tab shows the message `Production Key and Secret is not generated for this application`, and has a `PROVIDE EXISTING OAUTH KEYS` button instead of `Generate Keys`. Keys can only be generated on the `FIRECREST` tab, and those are the keys to use for all APIs.
 
 Click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application:
 
@@ -25417,29 +25409,93 @@ Once the keys are generated, you will see the pair `Consumer Key` (also known as
 
 > [!NOTE]
 >
-> At the moment, only FirecREST keys are available. The keys belong to the `firecrest-clients` realm of the CSCS IdP, so access tokens have to be [requested from that realm](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token"), using the `Token Endpoint` shown under `Key Configurations`.
+> At the moment, only FirecREST keys, those of the `FIRECREST` tab, are available. The keys belong to the `firecrest-clients` realm of the CSCS IdP, so access tokens have to be [requested from that realm](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token"), using the `Token Endpoint` shown under `Key Configurations`.
 
-### Subscribe to an API
+### Storing your keys
 
-Once you have set up your Application, is time to subscribe it to an API.
+Keep the keys of each application in a file that only you can read, outside of any git repository. The CSCS [agent skills](<https://docs.cscs.ch/agents/index.md#agent-skills> "Agent skills") look for them in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set. This is also the location that we recommend if you use the keys yourself:
 
-To do so:
+| Path | Mode | Contents |
+| --- | --- | --- |
+| `$XDG_CONFIG_HOME/cscs/api-keys/` | `700` | one file for each application |
+| `$XDG_CONFIG_HOME/cscs/api-keys/default.env` | `600` | the keys of your application |
 
-- (8.a) click on the `Subscriptions` option on the left panel
-- (8.b) click the `SUBSCRIBE APIS` button
-- (8.c) choose the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API.
+> [!NOTE]
+>
+> **What is `XDG_CONFIG_HOME`?**
+>
+> The [XDG Base Directory Specification](<https://specifications.freedesktop.org/basedir/latest/>) defines a set of `XDG_*` environment variables that tell applications where to look for the files of a user. `XDG_CONFIG_HOME` is the directory for configuration files: if it is not set, or is empty, applications use `$HOME/.config`. It is set, for example, if you followed the [terminal guide](<https://docs.cscs.ch/guides/terminal/index.md#managing-x86-and-arm> "Managing x86 and ARM") to keep separate configuration for the x86 and ARM clusters of Alps.
+>
+> Most users do not set it, in which case the keys are in `~/.config/cscs/api-keys/`. The examples below use `${XDG_CONFIG_HOME:-$HOME/.config}`, which the shell expands to the value of `XDG_CONFIG_HOME` if it is set, and to `$HOME/.config` otherwise.
 
-![Devportal subscriptions](<https://docs.cscs.ch/images/services/devportal-api-subscriptions.png>)
+Create the file before you put the keys in it, so that they are never in a file that others can read:
+
+create an empty key file that only you can read
+
+```bash
+keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
+mkdir -p "$keys"
+chmod 700 "$keys"
+touch "$keys/default.env"
+chmod 600 "$keys/default.env"
+```
+
+Then open the file in an editor, and paste the keys after the `=` signs, without spaces or quotes:
+
+$XDG\_CONFIG\_HOME/cscs/api-keys/default.env
+
+```bash
+CSCS_CLIENT_ID=<CONSUMER_KEY>
+CSCS_CLIENT_SECRET=<CONSUMER_SECRET>
+```
+
+The file can be read by `docker run --env-file` and `podman run --env-file`, and by a shell, which is how the keys are used to [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token").
+
+> [!NOTE]
+>
+> **Let a coding agent guide you**
+>
+> The [`cscs-api-keys` agent skill](<https://docs.cscs.ch/agents/index.md#available-skills> "Available skills") guides you through creating and storing the keys, and checks the permissions of the file before every use. You paste the keys into the file yourself: the skill tells the agent not to ask for them, and not to read them.
+
+> [!CAUTION]
+>
+> **An agent that can read the key file can leak and misuse your keys**
+>
+> A coding agent runs as you, so it is able to read the key file, whatever its instructions say. Before you run an agent on a computer where your keys are stored, read about [API keys and coding agents](<https://docs.cscs.ch/guides/coding-agents/index.md#api-keys-and-credentials> "API keys and credentials"): we recommend a sandbox that hides the key directory from the agent.
 
 ### Request an access token
 
-Exchange the production keys for a short-lived access token, passing the *Consumer Key* as the user name and the *Consumer Secret* as the password with the `-u` option of `curl`:
+Exchange the production keys for a short-lived access token by sending them to the CSCS IdP, with the *Consumer Key* as the user name and the *Consumer Secret* as the password, using the `-u` option of `curl`. The examples store the token in the `ACCESS_TOKEN` environment variable.
 
-request an access token
+Read the keys from the [file that they are stored in](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys"). This keeps them out of the history of your shell, so it is the recommended method:
+
+request an access token with the stored keys
+
+```bash
+keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
+set -a; source "$keys/default.env"; set +a
+export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
+    -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
+    --data "grant_type=client_credentials" | jq -r .access_token)
+```
+
+Replace `<CONSUMER_KEY>` and `<CONSUMER_SECRET>` with the keys of your application:
+
+request an access token with the keys in the command
+
+```bash
+export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
+    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
+    --data "grant_type=client_credentials" | jq -r .access_token)
+```
+
+The IdP answers with a JSON document, from which `jq -r .access_token` selects the token:
+
+the answer to a request for an access token
 
 ```console
 $ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
+    -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
     --data "grant_type=client_credentials" | jq
 {
   "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6...",
@@ -25452,14 +25508,6 @@ $ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/o
 ```
 
 The token is valid for 5 minutes (`expires_in` is in seconds), after which a new token has to be requested.
-
-store the token in the ACCESS\_TOKEN environment variable
-
-```bash
-export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq -r .access_token)
-```
 
 Pass the token in the `Authorization: Bearer $ACCESS_TOKEN` header of every request to the API.
 
@@ -25517,6 +25565,18 @@ The information exposed in the overview view is:
 Clicking in the left option `Documents` the user will be able to see the API reference with examples:
 
 ![Devportal apis reference](<https://docs.cscs.ch/images/services/devportal-api-docs.png>)
+
+## Known issues
+
+> [!WARNING]
+>
+> **`Invalid client or Invalid client credentials`**
+>
+> The CSCS identity provider answers a [request for an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token") with this message when it does not know the pair of keys.
+>
+> - Check that the Consumer Key and the Consumer Secret were copied completely, are not swapped, and have no spaces or quotes around them.
+> - If the keys were [regenerated](<https://docs.cscs.ch/services/devportal/index.md#regenerate-production-keys> "Regenerate production keys") since you stored them, the old keys no longer work: store the new ones.
+> - If you copied the command of the `CURL TO GENERATE ACCESS TOKEN` button, replace the placeholder `Base64(consumer-key:consumer-secret)`, as explained in [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token").
 
 ## Further information
 
@@ -28370,6 +28430,7 @@ Skills are never installed or enabled for you: you choose which ones your agent 
 | `cscs-cluster-probes` | Looks up how a cluster is configured and what it is doing now: partitions and their limits, QoS, node hardware and features, file systems, tool versions, idle nodes, pending jobs, and which partitions you can submit to. |
 | `build-uenv-stackinator` | Builds a [uenv](<https://docs.cscs.ch/software/uenv/index.md#uenv>) with Stackinator and Spack: writing and editing recipes, configuring and running the build, fixing build and runtime problems, and testing the image, including with the CSCS ReFrame test suite. |
 | `cscs-ci` | Works with [CSCS CI/CD](<https://docs.cscs.ch/services/cicd/index.md#continuous-integration-continuous-deployment-cicd> "Continuous Integration / Continuous Deployment (CI/CD)"): checking the status of pipelines, fetching their logs, triggering them from pull requests, and writing their configuration. |
+| `cscs-api-keys` | Sets up and uses the API keys of the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>): guides you through creating the keys, [stores them](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") with safe permissions, checks that they work, and runs commands that call a CSCS API with them. |
 
 See [publishing agent skills](<https://docs.cscs.ch/contributing/skills/index.md#publishing-agent-skills> "Publishing agent skills") for how the skills are built and published. The skills are listed for agents in [`index.json`](<https://docs.cscs.ch/.well-known/agent-skills/index.json>), which follows the [Agent Skills Discovery](<https://github.com/cloudflare/agent-skills-discovery-rfc>) draft. Each skill is one `.tar.gz` archive, and its `SKILL.md` can be read before it is installed, at `.well-known/agent-skills/<name>/SKILL.md` on this site.
 
@@ -28460,7 +28521,7 @@ If the skill is already installed, [update it](<https://docs.cscs.ch/agents/inde
 
 > [!WARNING]
 >
-> You are responsible for what an agent does with a skill, as with any [other action of a coding agent](<https://docs.cscs.ch/guides/coding-agents/index.md#using-coding-agents-on-alps> "Using coding agents on Alps"). Read the `SKILL.md` of a skill to see what it asks the agent to do. For example, `cscs-cluster-probes` only reads the configuration and state of a cluster, and submits no jobs, while `build-uenv-stackinator` runs builds that can occupy a node for hours.
+> You are responsible for what an agent does with a skill, as with any [other action of a coding agent](<https://docs.cscs.ch/guides/coding-agents/index.md#using-coding-agents-on-alps> "Using coding agents on Alps"). Read the `SKILL.md` of a skill to see what it asks the agent to do. For example, `cscs-cluster-probes` only reads the configuration and state of a cluster, and submits no jobs, while `build-uenv-stackinator` runs builds that can occupy a node for hours. `cscs-api-keys` handles credentials: it lets the agent run commands with your API keys, which act on Alps with all of your access rights. It tells the agent never to read the keys or to ask you for them, and to ask for your permission before it uses them, but nothing enforces this: an agent that runs as you is able to read any of your files. See [API keys and credentials](<https://docs.cscs.ch/guides/coding-agents/index.md#api-keys-and-credentials>) for how to hide the keys from an agent with a sandbox, and for what to do if you let an agent use them.
 
 ## Updating and removing skills
 
@@ -29102,6 +29163,21 @@ As a placeholder for documentation that needs to be written.
     Add some common error messages and how to fix them.
 ```
 
+#### Agents
+
+For content about coding agents: an [agent skill](<https://docs.cscs.ch/agents/index.md#agent-skills> "Agent skills") that helps with the task on the page, or instructions that are written for an agent to follow.
+
+> [!NOTE]
+>
+> **Let a coding agent guide you**
+>
+> The `cscs-api-keys` agent skill guides you through creating and storing the keys.
+
+```text
+!!! agents "Let a coding agent guide you"
+    The `cscs-api-keys` agent skill guides you through creating and storing the keys.
+```
+
 ### Code blocks
 
 Use [code blocks](<https://zensical.org/docs/authoring/code-blocks/>) when you want to display monospace text in a programming language, terminal output, configuration files etc. The documentation uses [pygments](<https://pygments.org>) for highlighting. The language of a code block is set by its *lexer* — the name written after the opening triple backticks. See the [list of available lexers](<https://pygments.org/docs/lexers/#>).
@@ -29231,6 +29307,12 @@ The skills and the documentation describe the same systems. For example, the par
 Each skill is a directory in `skills/` in the [Agent Skills](<https://agentskills.io/specification>) format: a `SKILL.md` file with a name and a description in its frontmatter, followed by instructions for the agent. A skill can also contain scripts and other files. The format is read by Claude Code, Codex, OpenCode and other agents.
 
 A skill can use files from elsewhere in the repository, which are copied into it when it is published. The `cscs-cluster-probes` skill, for example, carries a copy of `probes/probe.sh`, so that users do not need a copy of this repository to run it.
+
+## Skills that call a CSCS API
+
+A skill that calls a CSCS API, such as FirecREST, needs the [API keys](<https://docs.cscs.ch/services/devportal/index.md#production-keys> "Production keys") of the user. Such a skill does not ask for the keys, read them or store them itself: it depends on the `cscs-api-keys` skill, which [stores them](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") in one place for all skills, and refuses to use a key file with unsafe permissions.
+
+The skills are installed next to each other, so a skill finds the script of `cscs-api-keys` at `../cscs-api-keys/scripts/keys.py`, relative to its own directory. It runs its commands with `keys.py exec -- <command>`, which gives the command the keys and a new access token in the variables `CSCS_CLIENT_ID`, `CSCS_CLIENT_SECRET`, `CSCS_ACCESS_TOKEN` and `CSCS_TOKEN_URL`. If the script is missing, or `keys.py verify` fails, the skill tells the agent to install and follow `cscs-api-keys` first.
 
 ## How skills are published
 

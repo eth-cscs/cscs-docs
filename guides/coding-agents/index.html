@@ -5652,6 +5652,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#api-keys-and-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        API keys and credentials
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6313,6 +6324,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#api-keys-and-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        API keys and credentials
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6473,6 +6495,7 @@ However, even when not running on login nodes other resources are limited and ca
 <li>submit excessive network requests from Alps.</li>
 </ul>
 <p>We recommend running agents either on compute nodes or on your local computer with limited Slurm or FirecREST jobs allowed.
+An agent that uses FirecREST needs your API keys: read about the <a class="autorefs autorefs-internal" title="API keys and credentials" href="./#api-keys-and-credentials">risks of giving an agent access to API keys</a> first.
 When running on a compute node, <a class="autorefs autorefs-internal" title="Container Engine" href="../../software/container-engine/#container-engine">run the agent inside a container</a> with <a class="autorefs autorefs-internal" href="../../software/container-engine/edf/#mounts">only necessary directories mounted</a> or inside a <a class="autorefs autorefs-internal" href="../../software/uenv/#uenv">uenv</a> to give the agent access to build tools and dependencies for your project.
 See the section on <a class="autorefs autorefs-internal" title="Restricting agents" href="./#restricting-agents">restricting agents</a> below for more pointers on restricting coding agents.</p>
 <div class="admonition note">
@@ -6626,6 +6649,38 @@ We recommend evaluating both for your use case:</p>
 <p class="admonition-title">FirecREST submissions are not handled by the above sandboxing tools</p>
 <p>Neither <code>husk</code> nor <code>agent_sandbox</code> sandbox jobs submitted via FirecREST.</p>
 </div>
+<p><a href="" id="ref-coding-agents-credentials"></a></p>
+<h4 id="api-keys-and-credentials">API keys and credentials<a class="headerlink" href="#api-keys-and-credentials" title="Permanent link">&para;</a></h4>
+<p>An agent runs as you, so unless it is restricted it can read every credential in your home directory.
+That includes your SSH keys, and the <a class="autorefs autorefs-internal" title="Production keys" href="../../services/devportal/#production-keys">API keys</a> of the <a class="autorefs autorefs-internal" href="../../services/devportal/#developer-portal">Developer Portal</a> if you <a class="autorefs autorefs-internal" title="Storing your keys" href="../../services/devportal/#storing-your-keys">store them</a> on the computer where the agent runs.
+A program that has the API keys of an application subscribed to <a class="autorefs autorefs-internal" href="../../access/firecrest/#firecrest">FirecREST</a> acts on Alps as you: it can submit jobs that are billed to your project, and read, change and delete your files, from any computer, until you <a class="autorefs autorefs-internal" title="Regenerate production keys" href="../../services/devportal/#regenerate-production-keys">remove the keys</a>.</p>
+<div class="admonition danger">
+<p class="admonition-title">Instructions do not stop an agent from reading or misusing your keys</p>
+<p>The <a class="autorefs autorefs-internal" title="Available skills" href="../../agents/#available-skills"><code>cscs-api-keys</code> agent skill</a> tells the agent never to read the keys, and to explain the risks and ask for your permission before it uses them.
+These are instructions, and nothing enforces them.
+An agent that makes a mistake, or that follows instructions hidden in a file or a web page that it reads, is able to read the keys, to send them to its LLM provider or to another site, and to run any command with them.</p>
+</div>
+<p>Only a sandbox that hides the keys from the agent enforces that the agent does not read them.
+The keys are in <code>$XDG_CONFIG_HOME/cscs/api-keys/</code>, or in <code>~/.config/cscs/api-keys/</code> if <code>XDG_CONFIG_HOME</code> is not set:</p>
+<ul>
+<li>in a <a class="autorefs autorefs-internal" title="Running an agent in a container" href="./#running-an-agent-in-a-container">container</a>, your home directory is not visible unless you mount it: do not add the key directory to the <code>mounts</code>;</li>
+<li>with <a class="autorefs autorefs-internal" title="Sandboxing with bubblewrap" href="./#sandboxing-with-bubblewrap">bubblewrap</a>, hide the key directory in the same way as <code>$HOME/.ssh</code> in the example, with <code>--tmpfs "$HOME/.config/cscs/api-keys"</code>;</li>
+<li>with the <a class="autorefs autorefs-internal" title="Restricting agent permissions" href="./#restricting-agent-permissions">permissions</a> and the <a class="autorefs autorefs-internal" title="Built-in sandboxing" href="./#built-in-sandboxing">built-in sandbox</a> of your agent, deny read access to the key directory for both the file tools and the commands of the agent.</li>
+</ul>
+<p>An agent that cannot read the keys cannot call the API with them, and neither can a skill that it runs.
+In such a sandbox the agent can still write the commands and scripts that call the API.
+Read them, then run them yourself in a terminal outside of the sandbox, where the keys are used to <a class="autorefs autorefs-internal" title="Request an access token" href="../../services/devportal/#request-an-access-token">request an access token</a>.
+This is the setup that we recommend.</p>
+<p>If you decide to let an agent use the keys, you accept that it is able to read them.
+Reduce what can go wrong:</p>
+<ul>
+<li>Create a separate application in the Developer Portal for the agent, with its own key file, and <a class="autorefs autorefs-internal" title="Subscribe to an API" href="../../services/devportal/#subscribe-to-an-api">subscribe it</a> only to the APIs that the task needs.
+  The <a class="autorefs autorefs-internal" href="../../services/alps-accounting-api/#alps-accounting-api">Alps Accounting API</a>, for example, only reads usage data, while FirecREST acts with all of your access rights.</li>
+<li>Review and approve every command that uses the keys yourself.
+  Do not add such commands to the list of commands that the agent may run without asking, and do not run the agent in a mode that skips permission prompts.</li>
+<li><a class="autorefs autorefs-internal" title="Regenerate production keys" href="../../services/devportal/#regenerate-production-keys">Remove the keys</a> in the Developer Portal when the work is done, and immediately if you suspect that they were exposed.</li>
+<li>Remember that <a class="autorefs autorefs-internal" title="Sandboxing Slurm jobs" href="./#sandboxing-slurm-jobs">sandbox restrictions do not apply to jobs</a> that are submitted through FirecREST.</li>
+</ul>
 <p><a href="" id="ref-coding-agents-support"></a></p>
 <h2 id="getting-help">Getting help<a class="headerlink" href="#getting-help" title="Permanent link">&para;</a></h2>
 <p>For issues with coding agent tools (Claude Code, OpenCode, etc.), consult their respective documentation.

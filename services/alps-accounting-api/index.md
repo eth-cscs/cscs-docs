@@ -13,65 +13,16 @@ Any user can query their own compute and storage consumption, and PIs and deputy
 
 ## Getting access
 
-Subscribe to the Alps Accounting API in the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#subscribe-to-an-api> "Subscribe to an API"):
+Access to the API is managed in the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>), where you create an application, subscribe it to the API, and generate the keys that are used to request access tokens. Follow the steps of the Developer Portal guide:
 
-1. Sign in at [developer.cscs.ch](<https://developer.cscs.ch>).
-2. On the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>) click on the tab “Applications” ![FirecREST Main Page](<https://docs.cscs.ch/images/services/devportal-apis.png>)
-3. Click on “ADD NEW APPLICATION” to create a new [application](<https://docs.cscs.ch/services/devportal/index.md#application> "Application") (or reuse an existing one). ![Create New App](<https://docs.cscs.ch/images/services/devportal-create-new-app.png>)
-4. Subscribe the application to the **Alps Accounting API** and choose the desired version.
+1. [Create an application](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application"), or reuse an existing one.
+2. [Subscribe the application](<https://docs.cscs.ch/services/devportal/index.md#subscribe-to-an-api> "Subscribe to an API") to the **Alps Accounting API**, choosing the version of the API and the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs").
 
-   (4.a) click on the `Subscriptions` option on the left panel
+   ![Devportal subscriptions](<https://docs.cscs.ch/images/services/alps-accounting-api-subscriptions.png>)
+3. [Generate the production keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys") of the application, and [store them](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on your computer.
+4. [Request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token>), and store it in the `ACCESS_TOKEN` environment variable, which is used by the examples on this page.
 
-   (4.b) click the `SUBSCRIBE` button
-
-   (4.c) choose the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API. ![Devportal subscriptions](<https://docs.cscs.ch/images/services/alps-accounting-api-subscriptions.png>)
-5. Generate the [production keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys") for the application.  
-   ![FirecREST production keys](<https://docs.cscs.ch/images/services/devportal-keys.png>)
-6. Click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application: ![FirecREST existing keys](<https://docs.cscs.ch/images/services/devportal-generate-keys.png>)
-
-## Authentication
-
-Once the keys are generated, you will see the pair `Consumer Key` (also known as “client id”) and `Consumer Secret` (also known as “client secret”).
-
-![FirecREST keys](<https://docs.cscs.ch/images/services/devportal-keys-overview.png>)
-
-> [!NOTE]
->
-> At the moment, only FIRECREST keys are available for the users
-
-Exchange the credentials of your application for a short-lived access token, then include the token in the `Authorization` header of every request.
-
-Request a token from the `firecrest-clients` realm of the CSCS identity provider, passing the *Consumer Key* as the user name and the *Consumer Secret* as the password with the `-u` option of `curl`:
-
-request an access token
-
-```console
-$ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq
-{
-  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6...",
-  "expires_in": 300,
-  "refresh_expires_in": 0,
-  "token_type": "Bearer",
-  "not-before-policy": 0,
-  "scope": "firecrest firecrest-v2 profile email"
-}
-```
-
-The `access_token` field of the response is the token. It is valid for 5 minutes (`expires_in` is in seconds), after which a new token has to be requested.
-
-Store the token in the `ACCESS_TOKEN` environment variable, which is used by the examples on this page:
-
-store the token in the ACCESS\_TOKEN environment variable
-
-```bash
-export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq -r .access_token)
-```
-
-Use the token in subsequent requests:
+The token is valid for 5 minutes, after which a new token has to be requested. Include it in the `Authorization` header of every request:
 
 call the API with a Bearer token
 
@@ -80,13 +31,9 @@ curl -s -X GET "https://api.cscs.ch/alps-accounting/v2/compute/usage/day?from=20
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
-> [!WARNING]
->
-> Store the *Consumer Key*, *Consumer Secret* and access tokens in a secure location such as a password manager or CI/CD secret store. Never commit them to repositories or expose them in logs.
-
 ## Request limits
 
-The number of requests that an application can make is limited by the requests per minute chosen when [creating the application](<https://docs.cscs.ch/services/devportal/index.md#application> "Application") and by the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") of the subscription. The quota is shared by all of the APIs that the application is subscribed to.
+The number of requests that an application can make is limited by the requests per minute chosen when [creating the application](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application") and by the [business plan](<https://docs.cscs.ch/services/devportal/index.md#view-information-of-apis> "View information of APIs") of the subscription. The quota is shared by all of the APIs that the application is subscribed to.
 
 When the quota is exceeded, the API responds with the HTTP status `429` and the following message:
 

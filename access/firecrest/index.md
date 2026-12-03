@@ -56,7 +56,7 @@ Every client has a client ID (Consumer Key) and a secret (Consumer Secret) that 
 >      --data "client_secret=<client_secret>"
 > ```
 
-You can manage your client application on the [CSCS Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>).
+Clients are managed on the [CSCS Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>). The Developer Portal guide explains how to [create a client](<https://docs.cscs.ch/services/devportal/index.md#creating-an-application> "Creating an application"), [generate its keys](<https://docs.cscs.ch/services/devportal/index.md#configuring-production-keys> "Configuring production keys"), [store the keys](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on your computer, and use them to [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token").
 
 To use your client credentials to access FirecREST, follow the [API documentation](<https://eth-cscs.github.io/firecrest-v2/openapi>).
 

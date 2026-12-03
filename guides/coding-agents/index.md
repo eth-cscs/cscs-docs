@@ -41,7 +41,7 @@ We ask *not* running agents on login nodes because of the potential for unintend
 - overload the Slurm scheduler with many small jobs, or
 - submit excessive network requests from Alps.
 
-We recommend running agents either on compute nodes or on your local computer with limited Slurm or FirecREST jobs allowed. When running on a compute node, [run the agent inside a container](<https://docs.cscs.ch/software/container-engine/index.md#container-engine> "Container Engine") with [only necessary directories mounted](<https://docs.cscs.ch/software/container-engine/edf/index.md#mounts>) or inside a [uenv](<https://docs.cscs.ch/software/uenv/index.md#uenv>) to give the agent access to build tools and dependencies for your project. See the section on [restricting agents](<https://docs.cscs.ch/guides/coding-agents/index.md#restricting-agents> "Restricting agents") below for more pointers on restricting coding agents.
+We recommend running agents either on compute nodes or on your local computer with limited Slurm or FirecREST jobs allowed. An agent that uses FirecREST needs your API keys: read about the [risks of giving an agent access to API keys](<https://docs.cscs.ch/guides/coding-agents/index.md#api-keys-and-credentials> "API keys and credentials") first. When running on a compute node, [run the agent inside a container](<https://docs.cscs.ch/software/container-engine/index.md#container-engine> "Container Engine") with [only necessary directories mounted](<https://docs.cscs.ch/software/container-engine/edf/index.md#mounts>) or inside a [uenv](<https://docs.cscs.ch/software/uenv/index.md#uenv>) to give the agent access to build tools and dependencies for your project. See the section on [restricting agents](<https://docs.cscs.ch/guides/coding-agents/index.md#restricting-agents> "Restricting agents") below for more pointers on restricting coding agents.
 
 > [!NOTE]
 >
@@ -190,6 +190,31 @@ Two early-stage projects aim to make the sandbox apply both on the login node an
 > **FirecREST submissions are not handled by the above sandboxing tools**
 >
 > Neither `husk` nor `agent_sandbox` sandbox jobs submitted via FirecREST.
+
+#### API keys and credentials
+
+An agent runs as you, so unless it is restricted it can read every credential in your home directory. That includes your SSH keys, and the [API keys](<https://docs.cscs.ch/services/devportal/index.md#production-keys> "Production keys") of the [Developer Portal](<https://docs.cscs.ch/services/devportal/index.md#developer-portal>) if you [store them](<https://docs.cscs.ch/services/devportal/index.md#storing-your-keys> "Storing your keys") on the computer where the agent runs. A program that has the API keys of an application subscribed to [FirecREST](<https://docs.cscs.ch/access/firecrest/index.md#firecrest>) acts on Alps as you: it can submit jobs that are billed to your project, and read, change and delete your files, from any computer, until you [remove the keys](<https://docs.cscs.ch/services/devportal/index.md#regenerate-production-keys> "Regenerate production keys").
+
+> [!CAUTION]
+>
+> **Instructions do not stop an agent from reading or misusing your keys**
+>
+> The [`cscs-api-keys` agent skill](<https://docs.cscs.ch/agents/index.md#available-skills> "Available skills") tells the agent never to read the keys, and to explain the risks and ask for your permission before it uses them. These are instructions, and nothing enforces them. An agent that makes a mistake, or that follows instructions hidden in a file or a web page that it reads, is able to read the keys, to send them to its LLM provider or to another site, and to run any command with them.
+
+Only a sandbox that hides the keys from the agent enforces that the agent does not read them. The keys are in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set:
+
+- in a [container](<https://docs.cscs.ch/guides/coding-agents/index.md#running-an-agent-in-a-container> "Running an agent in a container"), your home directory is not visible unless you mount it: do not add the key directory to the `mounts`;
+- with [bubblewrap](<https://docs.cscs.ch/guides/coding-agents/index.md#sandboxing-with-bubblewrap> "Sandboxing with bubblewrap"), hide the key directory in the same way as `$HOME/.ssh` in the example, with `--tmpfs "$HOME/.config/cscs/api-keys"`;
+- with the [permissions](<https://docs.cscs.ch/guides/coding-agents/index.md#restricting-agent-permissions> "Restricting agent permissions") and the [built-in sandbox](<https://docs.cscs.ch/guides/coding-agents/index.md#built-in-sandboxing> "Built-in sandboxing") of your agent, deny read access to the key directory for both the file tools and the commands of the agent.
+
+An agent that cannot read the keys cannot call the API with them, and neither can a skill that it runs. In such a sandbox the agent can still write the commands and scripts that call the API. Read them, then run them yourself in a terminal outside of the sandbox, where the keys are used to [request an access token](<https://docs.cscs.ch/services/devportal/index.md#request-an-access-token> "Request an access token"). This is the setup that we recommend.
+
+If you decide to let an agent use the keys, you accept that it is able to read them. Reduce what can go wrong:
+
+- Create a separate application in the Developer Portal for the agent, with its own key file, and [subscribe it](<https://docs.cscs.ch/services/devportal/index.md#subscribe-to-an-api> "Subscribe to an API") only to the APIs that the task needs. The [Alps Accounting API](<https://docs.cscs.ch/services/alps-accounting-api/index.md#alps-accounting-api>), for example, only reads usage data, while FirecREST acts with all of your access rights.
+- Review and approve every command that uses the keys yourself. Do not add such commands to the list of commands that the agent may run without asking, and do not run the agent in a mode that skips permission prompts.
+- [Remove the keys](<https://docs.cscs.ch/services/devportal/index.md#regenerate-production-keys> "Regenerate production keys") in the Developer Portal when the work is done, and immediately if you suspect that they were exposed.
+- Remember that [sandbox restrictions do not apply to jobs](<https://docs.cscs.ch/guides/coding-agents/index.md#sandboxing-slurm-jobs> "Sandboxing Slurm jobs") that are submitted through FirecREST.
 
 ## Getting help
 

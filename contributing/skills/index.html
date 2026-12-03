@@ -6088,6 +6088,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#skills-that-call-a-cscs-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Skills that call a CSCS API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-skills-are-published" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -6170,6 +6181,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         The skill format
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#skills-that-call-a-cscs-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Skills that call a CSCS API
       </span>
     </span>
   </a>
@@ -6301,6 +6323,12 @@ A skill can also contain scripts and other files.
 The format is read by Claude Code, Codex, OpenCode and other agents.</p>
 <p>A skill can use files from elsewhere in the repository, which are copied into it when it is published.
 The <code>cscs-cluster-probes</code> skill, for example, carries a copy of <code>probes/probe.sh</code>, so that users do not need a copy of this repository to run it.</p>
+<h2 id="skills-that-call-a-cscs-api">Skills that call a CSCS API<a class="headerlink" href="#skills-that-call-a-cscs-api" title="Permanent link">&para;</a></h2>
+<p>A skill that calls a CSCS API, such as FirecREST, needs the <a class="autorefs autorefs-internal" title="Production keys" href="../../services/devportal/#production-keys">API keys</a> of the user.
+Such a skill does not ask for the keys, read them or store them itself: it depends on the <code>cscs-api-keys</code> skill, which <a class="autorefs autorefs-internal" title="Storing your keys" href="../../services/devportal/#storing-your-keys">stores them</a> in one place for all skills, and refuses to use a key file with unsafe permissions.</p>
+<p>The skills are installed next to each other, so a skill finds the script of <code>cscs-api-keys</code> at <code>../cscs-api-keys/scripts/keys.py</code>, relative to its own directory.
+It runs its commands with <code>keys.py exec -- &lt;command&gt;</code>, which gives the command the keys and a new access token in the variables <code>CSCS_CLIENT_ID</code>, <code>CSCS_CLIENT_SECRET</code>, <code>CSCS_ACCESS_TOKEN</code> and <code>CSCS_TOKEN_URL</code>.
+If the script is missing, or <code>keys.py verify</code> fails, the skill tells the agent to install and follow <code>cscs-api-keys</code> first.</p>
 <h2 id="how-skills-are-published">How skills are published<a class="headerlink" href="#how-skills-are-published" title="Permanent link">&para;</a></h2>
 <p>The site is built by the <code>build</code> script in the root of the repository, which CI runs for every pull request and every change to <code>main</code>:</p>
 <div class="language-bash highlight"><span class="filename">build the complete site</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>./build

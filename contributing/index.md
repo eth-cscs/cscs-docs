@@ -454,6 +454,21 @@ As a placeholder for documentation that needs to be written.
     Add some common error messages and how to fix them.
 ```
 
+#### Agents
+
+For content about coding agents: an [agent skill](<https://docs.cscs.ch/agents/index.md#agent-skills> "Agent skills") that helps with the task on the page, or instructions that are written for an agent to follow.
+
+> [!NOTE]
+>
+> **Let a coding agent guide you**
+>
+> The `cscs-api-keys` agent skill guides you through creating and storing the keys.
+
+```text
+!!! agents "Let a coding agent guide you"
+    The `cscs-api-keys` agent skill guides you through creating and storing the keys.
+```
+
 ### Code blocks
 
 Use [code blocks](<https://zensical.org/docs/authoring/code-blocks/>) when you want to display monospace text in a programming language, terminal output, configuration files etc. The documentation uses [pygments](<https://pygments.org>) for highlighting. The language of a code block is set by its *lexer* — the name written after the opening triple backticks. See the [list of available lexers](<https://pygments.org/docs/lexers/#>).
