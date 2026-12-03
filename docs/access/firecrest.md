@@ -56,7 +56,8 @@ Every client has a client ID (Consumer Key) and a secret (Consumer Secret) that 
          --data "client_secret=<client_secret>"
     ```
 
-You can manage your client application on the [CSCS Developer Portal][ref-devportal], which also explains [how to store the keys][ref-devportal-store-keys] on your computer.
+Clients are managed on the [CSCS Developer Portal][ref-devportal].
+The Developer Portal guide explains how to [create a client][ref-devportal-create-application], [generate its keys][ref-devportal-generate-keys], [store the keys][ref-devportal-store-keys] on your computer, and use them to [request an access token][ref-devportal-token].
 
 
 To use your client credentials to access FirecREST, follow the [API documentation](https://eth-cscs.github.io/firecrest-v2/openapi).

@@ -52,6 +52,7 @@ Once logged in, you will see a list of APIs that are available to your user.
 !!! warning
     You might not see version 1 or version 2 of some APIs. You will be able to see all the versions when you *subscribe* your Application to the API.
 
+[](){#ref-devportal-create-application}
 ### Creating an application
 
 Click on the `Applications` option at the top of the screen to manage your applications.
@@ -72,10 +73,23 @@ When finished, click on the `SAVE` button.
 !!! note
     The quota of requests per minute will be shared by all subscribers to the Application over all APIs
 
+[](){#ref-devportal-subscribe}
+### Subscribe to an API
+
+Once you have created your Application, it is time to subscribe it to an API.
+
+To do so:
+
+* (8.a) click on the :fontawesome-solid-rss: `Subscriptions` option on the left panel
+* (8.b) click the :fontawesome-solid-circle-plus: `SUBSCRIBE APIS` button
+* (8.c) choose the [business plan][ref-devportal-api-info] and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API.
+
+![Devportal subscriptions](../images/services/devportal-api-subscriptions.png)
+
 [](){#ref-devportal-generate-keys}
 ### Configuring production keys
 
-Once the Application is created, create the production keys by clicking on `Production Keys` in the left panel:
+Once the Application is subscribed to an API, create the production keys by clicking on `Production Keys` in the left panel:
 
 ![FirecREST production keys](../images/services/devportal-keys.png)
 
@@ -134,42 +148,46 @@ CSCS_CLIENT_ID=<CONSUMER_KEY>
 CSCS_CLIENT_SECRET=<CONSUMER_SECRET>
 ```
 
-The file can be read by `docker run --env-file` and `podman run --env-file`, and by a shell.
-Reading the keys from the file, instead of typing them in a command, keeps them out of the history of your shell:
-
-```bash title="request an access token with the stored keys"
-keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
-set -a; source "$keys/default.env"; set +a
-export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
-    --data "grant_type=client_credentials" | jq -r .access_token)
-```
+The file can be read by `docker run --env-file` and `podman run --env-file`, and by a shell, which is how the keys are used to [request an access token][ref-devportal-token].
 
 !!! agents "Let a coding agent guide you"
     The [`cscs-api-keys` agent skill][ref-agents-skills] guides you through creating and storing the keys, and checks the permissions of the file before every use.
     You paste the keys into the file yourself: the agent does not ask for them, and does not read them.
 
-[](){#ref-devportal-subscribe}
-### Subscribe to an API
-
-Once you have set up your Application, is time to subscribe it to an API.
-
-To do so:
-
-* (8.a) click on the :fontawesome-solid-rss: `Subscriptions` option on the left panel
-* (8.b) click the :fontawesome-solid-circle-plus: `SUBSCRIBE APIS` button
-* (8.c) choose the [business plan][ref-devportal-api-info] and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API.
-
-![Devportal subscriptions](../images/services/devportal-api-subscriptions.png)
-
 [](){#ref-devportal-token}
 ### Request an access token
 
-Exchange the production keys for a short-lived access token, passing the *Consumer Key* as the user name and the *Consumer Secret* as the password with the `-u` option of `curl`:
+Exchange the production keys for a short-lived access token by sending them to the CSCS IdP, with the *Consumer Key* as the user name and the *Consumer Secret* as the password, using the `-u` option of `curl`.
+The examples store the token in the `ACCESS_TOKEN` environment variable.
 
-```console title="request an access token"
+=== "keys in a file"
+
+    Read the keys from the [file that they are stored in][ref-devportal-store-keys].
+    This keeps them out of the history of your shell, so it is the recommended method:
+
+    ```bash title="request an access token with the stored keys"
+    keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
+    set -a; source "$keys/default.env"; set +a
+    export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
+        -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
+        --data "grant_type=client_credentials" | jq -r .access_token)
+    ```
+
+=== "keys in the command"
+
+    Replace `<CONSUMER_KEY>` and `<CONSUMER_SECRET>` with the keys of your application:
+
+    ```bash title="request an access token with the keys in the command"
+    export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
+        -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
+        --data "grant_type=client_credentials" | jq -r .access_token)
+    ```
+
+The IdP answers with a JSON document, from which `jq -r .access_token` selects the token:
+
+```console title="the answer to a request for an access token"
 $ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
+    -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
     --data "grant_type=client_credentials" | jq
 {
   "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6...",
@@ -182,12 +200,6 @@ $ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/o
 ```
 
 The token is valid for 5 minutes (`expires_in` is in seconds), after which a new token has to be requested.
-
-```bash title="store the token in the ACCESS_TOKEN environment variable"
-export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq -r .access_token)
-```
 
 Pass the token in the `Authorization: Bearer $ACCESS_TOKEN` header of every request to the API.
 

@@ -14,89 +14,34 @@ The API provides two groups of endpoints, with usage aggregated per day or per m
 Any user can query their own compute and storage consumption, and PIs and deputy PIs can also retrieve the consumption of every member of their projects.
 Access is granted at the project level through the [Developer Portal][ref-devportal].
 
+[](){#ref-alps-accounting-api-auth}
 ## Getting access
 
-Subscribe to the Alps Accounting API in the [Developer Portal][ref-devportal-subscribe]:
+Access to the API is managed in the [Developer Portal][ref-devportal], where you create an application, subscribe it to the API, and generate the keys that are used to request access tokens.
+Follow the steps of the Developer Portal guide:
 
-1. Sign in at [developer.cscs.ch](https://developer.cscs.ch).
+1. [Create an application][ref-devportal-create-application], or reuse an existing one.
 
-1. On the [Developer Portal][ref-devportal] click on the tab "Applications" 
-![FirecREST Main Page](../images/services/devportal-apis.png)
+1. [Subscribe the application][ref-devportal-subscribe] to the **Alps Accounting API**, choosing the version of the API and the [business plan][ref-devportal-api-info].
 
-1. Click on "ADD NEW APPLICATION" to create a new [application][ref-devportal-application] (or reuse an existing one).
-![Create New App](../images/services/devportal-create-new-app.png)
+    ![Devportal subscriptions](../images/services/alps-accounting-api-subscriptions.png)
 
-1. Subscribe the application to the **Alps Accounting API** and choose the desired version.
+1. [Generate the production keys][ref-devportal-generate-keys] of the application, and [store them][ref-devportal-store-keys] on your computer.
 
-    (4.a) click on the :fontawesome-solid-rss: `Subscriptions` option on the left panel
+1. [Request an access token][ref-devportal-token], and store it in the `ACCESS_TOKEN` environment variable, which is used by the examples on this page.
 
-    (4.b) click the :fontawesome-solid-circle-plus: `SUBSCRIBE` button
-
-    (4.c) choose the [business plan][ref-devportal-api-info] and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API.
-![Devportal subscriptions](../images/services/alps-accounting-api-subscriptions.png)
-
-1. Generate the [production keys][ref-devportal-generate-keys] for the application.             
-![FirecREST production keys](../images/services/devportal-keys.png)
-
-1. Select the `FIRECREST` tab, not `CSCS REALM`, and click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application:
-![FirecREST existing keys](../images/services/devportal-generate-keys.png)
-
-
-[](){#ref-alps-accounting-api-auth}
-## Authentication
-
-Once the keys are generated, you will see the pair `Consumer Key` (also known as "client id") and `Consumer Secret` (also known as "client secret").
-
-![FirecREST keys](../images/services/devportal-keys-overview.png)
-
-!!! note
-    At the moment, only FIRECREST keys are available for the users
-
-Exchange the credentials of your application for a short-lived access token, then include the token in the `Authorization` header of every request.
-
-Request a token from the `firecrest-clients` realm of the CSCS identity provider, passing the *Consumer Key* as the user name and the *Consumer Secret* as the password with the `-u` option of `curl`:
-
-```console title="request an access token"
-$ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq
-{
-  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6...",
-  "expires_in": 300,
-  "refresh_expires_in": 0,
-  "token_type": "Bearer",
-  "not-before-policy": 0,
-  "scope": "firecrest firecrest-v2 profile email"
-}
-```
-
-The `access_token` field of the response is the token.
-It is valid for 5 minutes (`expires_in` is in seconds), after which a new token has to be requested.
-
-Store the token in the `ACCESS_TOKEN` environment variable, which is used by the examples on this page:
-
-```bash title="store the token in the ACCESS_TOKEN environment variable"
-export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq -r .access_token)
-```
-
-Use the token in subsequent requests:
+The token is valid for 5 minutes, after which a new token has to be requested.
+Include it in the `Authorization` header of every request:
 
 ```bash title="call the API with a Bearer token"
 curl -s -X GET "https://api.cscs.ch/alps-accounting/v2/compute/usage/day?from=2025-01-01&to=2025-01-07" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
-!!! warning
-    Store the *Consumer Key*, *Consumer Secret* and access tokens in a secure location such as a password manager or CI/CD secret store.
-    Never commit them to repositories or expose them in logs.
-    To keep the keys on your computer, see [storing your keys][ref-devportal-store-keys].
-
 [](){#ref-alps-accounting-api-limits}
 ## Request limits
 
-The number of requests that an application can make is limited by the requests per minute chosen when [creating the application][ref-devportal-application] and by the [business plan][ref-devportal-api-info] of the subscription.
+The number of requests that an application can make is limited by the requests per minute chosen when [creating the application][ref-devportal-create-application] and by the [business plan][ref-devportal-api-info] of the subscription.
 The quota is shared by all of the APIs that the application is subscribed to.
 
 When the quota is exceeded, the API responds with the HTTP status `429` and the following message:
