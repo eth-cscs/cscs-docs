@@ -90,6 +90,15 @@ class Published(unittest.TestCase):
                                 stdout=subprocess.PIPE, universal_newlines=True, check=True)
         self.assertIn("partitions", result.stdout)
 
+    def test_keys_run_from_the_installed_skill(self):
+        archive = self.archive({"url": "cscs-api-keys.tar.gz"})
+        installed = os.path.join(self.tmp, "installed-keys")
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(installed, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        result = subprocess.run([os.path.join(installed, "scripts", "keys.py"), "self-test"],
+                                stdout=subprocess.PIPE, universal_newlines=True, check=True)
+        self.assertIn("self-test passed", result.stdout)
+
     def test_results_of_every_cluster_are_published(self):
         with open(os.path.join(self.site, "generated", "clusters", "index.json")) as f:
             clusters = json.load(f)["clusters"]

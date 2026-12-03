@@ -52,6 +52,7 @@ Once logged in, you will see a list of APIs that are available to your user.
 !!! warning
     You might not see version 1 or version 2 of some APIs. You will be able to see all the versions when you *subscribe* your Application to the API.
 
+[](){#ref-devportal-create-application}
 ### Creating an application
 
 Click on the `Applications` option at the top of the screen to manage your applications.
@@ -72,12 +73,32 @@ When finished, click on the `SAVE` button.
 !!! note
     The quota of requests per minute will be shared by all subscribers to the Application over all APIs
 
+[](){#ref-devportal-subscribe}
+### Subscribe to an API
+
+Once you have created your Application, it is time to subscribe it to an API.
+
+To do so:
+
+* (8.a) click on the :fontawesome-solid-rss: `Subscriptions` option on the left panel
+* (8.b) click the :fontawesome-solid-circle-plus: `SUBSCRIBE APIS` button
+* (8.c) choose the [business plan][ref-devportal-api-info] and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API.
+
+![Devportal subscriptions](../images/services/devportal-api-subscriptions.png)
+
 [](){#ref-devportal-generate-keys}
 ### Configuring production keys
 
-Once the Application is created, create the Production Keys by clicking on `Production Keys` in the left panel:
+Once the Application is subscribed to an API, create the production keys by clicking on `Production Keys` in the left panel:
 
 ![FirecREST production keys](../images/services/devportal-keys.png)
+
+The page can have more than one tab, and may open on the `CSCS REALM` tab.
+Select the `FIRECREST` tab.
+
+!!! warning "Use the `FIRECREST` tab, not `CSCS REALM`"
+    The `CSCS REALM` tab shows the message `Production Key and Secret is not generated for this application`, and has a `PROVIDE EXISTING OAUTH KEYS` button instead of `Generate Keys`.
+    Keys can only be generated on the `FIRECREST` tab, and those are the keys to use for all APIs.
 
 Click on the `Generate Keys` button at the bottom of the page to generate the production keys of your application:
 
@@ -88,30 +109,90 @@ Once the keys are generated, you will see the pair `Consumer Key` (also known as
 ![FirecREST keys](../images/services/devportal-keys-overview.png)
 
 !!! note
-    At the moment, only FirecREST keys are available.
+    At the moment, only FirecREST keys, those of the `FIRECREST` tab, are available.
     The keys belong to the `firecrest-clients` realm of the CSCS IdP, so access tokens have to be [requested from that realm][ref-devportal-token], using the `Token Endpoint` shown under `Key Configurations`.
 
-[](){#ref-devportal-subscribe}
-### Subscribe to an API
+[](){#ref-devportal-store-keys}
+### Storing your keys
 
-Once you have set up your Application, is time to subscribe it to an API.
+Keep the keys of each application in a file that only you can read, outside of any git repository.
+The CSCS [agent skills][ref-agents] look for them in `$XDG_CONFIG_HOME/cscs/api-keys/`, or in `~/.config/cscs/api-keys/` if `XDG_CONFIG_HOME` is not set.
+This is also the location that we recommend if you use the keys yourself:
 
-To do so:
+| Path | Mode | Contents |
+|------|------|----------|
+| `$XDG_CONFIG_HOME/cscs/api-keys/` | `700` | one file for each application |
+| `$XDG_CONFIG_HOME/cscs/api-keys/default.env` | `600` | the keys of your application |
 
-* (8.a) click on the :fontawesome-solid-rss: `Subscriptions` option on the left panel
-* (8.b) click the :fontawesome-solid-circle-plus: `SUBSCRIBE APIS` button
-* (8.c) choose the [business plan][ref-devportal-api-info] and the version of the API you want to subscribe to by clicking the `SUBSCRIBE` button on the right-side of the requested API.
+??? info "What is `XDG_CONFIG_HOME`?"
+    The [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/) defines a set of `XDG_*` environment variables that tell applications where to look for the files of a user.
+    `XDG_CONFIG_HOME` is the directory for configuration files: if it is not set, or is empty, applications use `$HOME/.config`.
+    It is set, for example, if you followed the [terminal guide][ref-guides-terminal-arch] to keep separate configuration for the x86 and ARM clusters of Alps.
 
-![Devportal subscriptions](../images/services/devportal-api-subscriptions.png)
+    Most users do not set it, in which case the keys are in `~/.config/cscs/api-keys/`.
+    The examples below use `${XDG_CONFIG_HOME:-$HOME/.config}`, which the shell expands to the value of `XDG_CONFIG_HOME` if it is set, and to `$HOME/.config` otherwise.
+
+Create the file before you put the keys in it, so that they are never in a file that others can read:
+
+```bash title="create an empty key file that only you can read"
+keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
+mkdir -p "$keys"
+chmod 700 "$keys"
+touch "$keys/default.env"
+chmod 600 "$keys/default.env"
+```
+
+Then open the file in an editor, and paste the keys after the `=` signs, without spaces or quotes:
+
+```bash title="$XDG_CONFIG_HOME/cscs/api-keys/default.env"
+CSCS_CLIENT_ID=<CONSUMER_KEY>
+CSCS_CLIENT_SECRET=<CONSUMER_SECRET>
+```
+
+The file can be read by `docker run --env-file` and `podman run --env-file`, and by a shell, which is how the keys are used to [request an access token][ref-devportal-token].
+
+!!! agents "Let a coding agent guide you"
+    The [`cscs-api-keys` agent skill][ref-agents-skills] guides you through creating and storing the keys, and checks the permissions of the file before every use.
+    You paste the keys into the file yourself: the skill tells the agent not to ask for them, and not to read them.
+
+!!! danger "An agent that can read the key file can leak and misuse your keys"
+    A coding agent runs as you, so it is able to read the key file, whatever its instructions say.
+    Before you run an agent on a computer where your keys are stored, read about [API keys and coding agents][ref-coding-agents-credentials]: we recommend a sandbox that hides the key directory from the agent.
 
 [](){#ref-devportal-token}
 ### Request an access token
 
-Exchange the production keys for a short-lived access token, passing the *Consumer Key* as the user name and the *Consumer Secret* as the password with the `-u` option of `curl`:
+Exchange the production keys for a short-lived access token by sending them to the CSCS IdP, with the *Consumer Key* as the user name and the *Consumer Secret* as the password, using the `-u` option of `curl`.
+The examples store the token in the `ACCESS_TOKEN` environment variable.
 
-```console title="request an access token"
+=== "keys in a file"
+
+    Read the keys from the [file that they are stored in][ref-devportal-store-keys].
+    This keeps them out of the history of your shell, so it is the recommended method:
+
+    ```bash title="request an access token with the stored keys"
+    keys="${XDG_CONFIG_HOME:-$HOME/.config}/cscs/api-keys"
+    set -a; source "$keys/default.env"; set +a
+    export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
+        -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
+        --data "grant_type=client_credentials" | jq -r .access_token)
+    ```
+
+=== "keys in the command"
+
+    Replace `<CONSUMER_KEY>` and `<CONSUMER_SECRET>` with the keys of your application:
+
+    ```bash title="request an access token with the keys in the command"
+    export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
+        -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
+        --data "grant_type=client_credentials" | jq -r .access_token)
+    ```
+
+The IdP answers with a JSON document, from which `jq -r .access_token` selects the token:
+
+```console title="the answer to a request for an access token"
 $ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
+    -u "$CSCS_CLIENT_ID:$CSCS_CLIENT_SECRET" \
     --data "grant_type=client_credentials" | jq
 {
   "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6...",
@@ -124,12 +205,6 @@ $ curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/o
 ```
 
 The token is valid for 5 minutes (`expires_in` is in seconds), after which a new token has to be requested.
-
-```bash title="store the token in the ACCESS_TOKEN environment variable"
-export ACCESS_TOKEN=$(curl -s -X POST "https://auth.cscs.ch/auth/realms/firecrest-clients/protocol/openid-connect/token" \
-    -u "<CONSUMER_KEY>:<CONSUMER_SECRET>" \
-    --data "grant_type=client_credentials" | jq -r .access_token)
-```
 
 Pass the token in the `Authorization: Bearer $ACCESS_TOKEN` header of every request to the API.
 
@@ -144,6 +219,7 @@ Back on the Subscription Management page, you can review your active subscriptio
 
 ![Devportal subscription management](../images/services/devportal-api-subscriptions-management.png)
 
+[](){#ref-devportal-regenerate-keys}
 ### Regenerate production keys
 
 It's a good practice to rotate or regenerate the production keys of your application to increase security.
@@ -185,6 +261,15 @@ The information exposed in the overview view is:
 Clicking in the left option `Documents` the user will be able to see the API reference with examples:
 
 ![Devportal apis reference](../images/services/devportal-api-docs.png)
+
+## Known issues
+
+??? warning "`Invalid client or Invalid client credentials`"
+    The CSCS identity provider answers a [request for an access token][ref-devportal-token] with this message when it does not know the pair of keys.
+
+    * Check that the Consumer Key and the Consumer Secret were copied completely, are not swapped, and have no spaces or quotes around them.
+    * If the keys were [regenerated][ref-devportal-regenerate-keys] since you stored them, the old keys no longer work: store the new ones.
+    * If you copied the command of the `CURL TO GENERATE ACCESS TOKEN` button, replace the placeholder `Base64(consumer-key:consumer-secret)`, as explained in [request an access token][ref-devportal-token].
 
 ## Further information
 

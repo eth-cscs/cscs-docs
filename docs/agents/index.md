@@ -17,6 +17,7 @@ They work in the same way whether the agent runs on Alps, or on your own compute
 | `cscs-cluster-probes` | Looks up how a cluster is configured and what it is doing now: partitions and their limits, QoS, node hardware and features, file systems, tool versions, idle nodes, pending jobs, and which partitions you can submit to. |
 | `build-uenv-stackinator` | Builds a [uenv][ref-uenv] with Stackinator and Spack: writing and editing recipes, configuring and running the build, fixing build and runtime problems, and testing the image, including with the CSCS ReFrame test suite. |
 | `cscs-ci` | Works with [CSCS CI/CD][ref-cicd]: checking the status of pipelines, fetching their logs, triggering them from pull requests, and writing their configuration. |
+| `cscs-api-keys` | Sets up and uses the API keys of the [Developer Portal][ref-devportal]: guides you through creating the keys, [stores them][ref-devportal-store-keys] with safe permissions, checks that they work, and runs commands that call a CSCS API with them. |
 
 See [publishing agent skills][ref-contributing-skills] for how the skills are built and published.
 The skills are listed for agents in <a href="../.well-known/agent-skills/index.json"><code>index.json</code></a>, which follows the [Agent Skills Discovery](https://github.com/cloudflare/agent-skills-discovery-rfc) draft.
@@ -47,7 +48,7 @@ So there is one copy of each skill, however many agents you use, and the directo
     Tell me what you will install and where, and ask me before you change anything.
     ```
 
-    !!! info "Instructions for agents"
+    !!! agents "Instructions for agents"
         * Read the index of skills at `../.well-known/agent-skills/index.json`, relative to the URL of this page.
           For this page at `https://docs.cscs.ch/agents/`, that is `https://docs.cscs.ch/.well-known/agent-skills/index.json`.
           Download everything from the same site as this page.
@@ -115,6 +116,9 @@ So there is one copy of each skill, however many agents you use, and the directo
     You are responsible for what an agent does with a skill, as with any [other action of a coding agent][ref-coding-agents].
     Read the `SKILL.md` of a skill to see what it asks the agent to do.
     For example, `cscs-cluster-probes` only reads the configuration and state of a cluster, and submits no jobs, while `build-uenv-stackinator` runs builds that can occupy a node for hours.
+    `cscs-api-keys` handles credentials: it lets the agent run commands with your API keys, which act on Alps with all of your access rights.
+    It tells the agent never to read the keys or to ask you for them, and to ask for your permission before it uses them, but nothing enforces this: an agent that runs as you is able to read any of your files.
+    See [API keys and credentials][ref-coding-agents-credentials] for how to hide the keys from an agent with a sandbox, and for what to do if you let an agent use them.
 
 [](){#ref-agents-update}
 ## Updating and removing skills
@@ -132,7 +136,7 @@ Updating a skill replaces its directory, and with it any changes that you made t
     Show me what has changed, and ask me before you change anything.
     ```
 
-    !!! info "Instructions for agents"
+    !!! agents "Instructions for agents"
         * Read the index of skills, and find the directory of the skills, `<skills>`, as for [installing them][ref-agents-install].
           The installed skills are the directories in `<skills>` that contain a `SKILL.md`.
         * For each installed skill, compare the content of its `.digest` file with the `digest` of the skill in the index:

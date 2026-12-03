@@ -1,0 +1,3 @@
+{
+  "smoke_test": ["scripts/keys.py", "self-test"]
+}

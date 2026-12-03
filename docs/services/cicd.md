@@ -678,7 +678,7 @@ It is possible to use CI's mechanisms to build a container image manually provid
 For reproducibility one should aim to use a code versioning system like `git`, but for debugging a manual API call might not pollute the code history so much.
 
 To use the API endpoint you need to create API credentials (one time setup) using the developer portal.
-Please follow [this guide][ref-devportal].
+Follow the [Developer Portal guide][ref-devportal] to [create an application][ref-devportal-create-application], [generate its keys][ref-devportal-generate-keys], and [store the keys][ref-devportal-store-keys] on your computer.
 To be able to use manual API container builds you must subscribe your application to the `ciext-container-builder` API.
 
 After your application is created the tab `APIs` will appear at the top of the developer portal, which allows you to inspect the API for `ciext-container-builder`.
@@ -697,6 +697,7 @@ The endpoint can work in two different modes:
     ```
     The token is stored in the variable ACCESS_TOKEN.
     This token has only a short validity, so you need to create a fresh access token, whenever the current one becomes invalid (about 5 minutes validity).
+    See [request an access token][ref-devportal-token] in the Developer Portal guide for more details, including how to read the keys from a file instead of typing them in the command.
 
 !!! info "Build from Dockerfile"
     ```console
