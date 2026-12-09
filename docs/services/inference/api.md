@@ -363,7 +363,6 @@ The following OpenAI- and Anthropic-compatible endpoints are available.
 | `/v1/models`           | Query available models                       |
 | `/v1/chat/completions` | Chat completions (OpenAI)                    |
 | `/v1/messages`         | Chat completions (Anthropic)                 |
-| `/v1/embeddings`       | Get a vector representation of a given input |
 
 When using the endpoints for example [through agents][ref-inference-api-coding-agents-setup], the framework will handle API requests for you.
 For information on how to use the endpoints directly, see the [OpenAI](https://developers.openai.com/api/reference/overview) and [Anthropic](https://platform.claude.com/docs/en/api/overview) documentation.
