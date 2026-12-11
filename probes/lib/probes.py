@@ -22,6 +22,7 @@ Each probe has a scope, which decides where its output may go:
 Runs on the login nodes, which provide Python 3.6: no f-strings.
 """
 import re
+import time
 from collections import OrderedDict
 
 import slurm
@@ -830,6 +831,7 @@ def build_usage(system, source, publish):
     jobs = slurm.load_jobs(system.run("squeue-jobs", slurm.SQUEUE_JOBS))
     qos_usage = slurm.load_qos_usage(system.run("scontrol-qos-usage", slurm.SCONTROL_QOS_USAGE,
                                                 required=False))
+    queue = load_queue(system)
 
     items = []
     for partition in sorted(partitions, key=lambda p: p["name"]):
@@ -837,7 +839,13 @@ def build_usage(system, source, publish):
         if name not in states:
             continue
         counts = states[name]
-        queue = jobs.get(name, {"running": 0, "pending": 0, "pending_reasons": {}})
+        counted = jobs.get(name, {"running": 0, "pending": 0, "pending_reasons": {}})
+        running = [job for job in queue if job["state"] == "RUNNING" and name in job["partitions"]]
+        waiting = [job for job in queue if job["state"] == "PENDING" and name in job["partitions"]
+                   and slurm.waits_for_nodes(job["reason"])]
+        by_user = {}
+        for job in running:
+            by_user[job["user"]] = by_user.get(job["user"], 0) + job["nodes"]
         # The nodes that the QoS of the partition still allows its jobs to take.
         headroom = None
         if partition["qos"] in qos_usage:
@@ -853,10 +861,22 @@ def build_usage(system, source, publish):
             ])),
             ("qos_nodes", headroom),
             ("jobs", OrderedDict([
-                ("running", queue["running"]),
-                ("pending", queue["pending"]),
-                ("pending_reasons", OrderedDict(sorted(queue["pending_reasons"].items(),
+                ("running", counted["running"]),
+                ("pending", counted["pending"]),
+                ("pending_reasons", OrderedDict(sorted(counted["pending_reasons"].items(),
                                                        key=lambda item: (-item[1], item[0])))),
+            ])),
+            ("running", OrderedDict([
+                ("nodes", sum(job["nodes"] for job in running)),
+                # The user is not named: the number answers whether one person
+                # holds the partition.
+                ("largest_user_nodes", max(by_user.values()) if by_user else 0),
+                ("by_account", by_account(running)),
+            ])),
+            ("waiting", OrderedDict([
+                ("jobs", len(waiting)),
+                ("nodes", sum(job["nodes"] for job in waiting)),
+                ("by_account", by_account(waiting)),
             ])),
         ]))
     return OrderedDict([
@@ -899,7 +919,604 @@ USAGE = Probe(
         ("partitions[].jobs.pending_reasons", "Number of pending jobs for each reason that squeue gives, "
                                               "most common first. A job submitted to several partitions is "
                                               "counted in each."),
+        ("partitions[].running.nodes", "Nodes held by the running jobs of the partition."),
+        ("partitions[].running.largest_user_nodes", "Nodes held by the one user who holds the most. "
+                                                    "No partition limits the nodes of a user unless "
+                                                    "the partitions probe shows max_nodes_per_user."),
+        ("partitions[].running.by_account", "The five accounts (projects) that hold the most nodes, "
+                                            "with their running jobs. Compare them with the fairshare "
+                                            "probe."),
+        ("partitions[].waiting", "The pending jobs that are ready to run and wait for nodes (reason "
+                                 "Priority, Resources, QOSGrp* or AssocGrp*), their nodes, and the five "
+                                 "accounts with the most. A job array with pending tasks is one job. "
+                                 "The other pending jobs wait for a dependency, a hold, a start time "
+                                 "or a limit on jobs."),
         ("qos.<name>", "Nodes in use against the group node limit of every QoS that has one."),
+    ]),
+)
+
+
+# -- the queue: jobs, priority and fair share (state) ---------------------------
+
+def load_queue(system):
+    return slurm.load_queue(system.run("squeue-queue", slurm.SQUEUE_QUEUE),
+                            system.run("squeue-eligible", slurm.SQUEUE_ELIGIBLE, required=False))
+
+
+def by_account(jobs, top=5):
+    """The accounts with the most nodes among these jobs, largest first."""
+    totals = {}
+    for job in jobs:
+        entry = totals.setdefault(job["account"], [0, 0])
+        entry[0] += job["nodes"]
+        entry[1] += 1
+    ranked = sorted(totals.items(), key=lambda item: (-item[1][0], item[0]))[:top]
+    return [OrderedDict([("account", account), ("nodes", nodes), ("jobs", count)])
+            for account, (nodes, count) in ranked]
+
+
+def iso(seconds):
+    if seconds is None:
+        return None
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(seconds))
+
+
+def hours(seconds):
+    return None if seconds is None else round(seconds / 3600.0, 1)
+
+
+def days(value):
+    """A Slurm duration ([days-]hh:mm:ss) in days, or None if it is not set or zero."""
+    match = re.match(r"^(?:(\d+)-)?(\d+):(\d+):(\d+)$", value or "")
+    if not match:
+        return None
+    d, h, m, sec = (int(part or 0) for part in match.groups())
+    total = d + h / 24.0 + m / 1440.0 + sec / 86400.0
+    return total or None
+
+
+def build_priority(system):
+    """How the scheduler orders the jobs that wait for nodes: the weights of
+    the multifactor priority, and what they mean for a job that waits."""
+    config = system.slurm_config()
+
+    def weight(name):
+        value = config.get("PriorityWeight" + name, "")
+        return int(value) if value.isdigit() else 0
+
+    weights = OrderedDict([("age", weight("Age")), ("fairshare", weight("FairShare")),
+                           ("qos", weight("QOS")), ("partition", weight("Partition")),
+                           ("assoc", weight("Assoc")), ("job_size", weight("JobSize"))])
+    max_age = days(config.get("PriorityMaxAge"))
+    per_day = round(weights["age"] / max_age) if max_age and weights["age"] else None
+    reset = config.get("PriorityUsageResetPeriod", "NONE").upper()
+    return OrderedDict([
+        ("type", config.get("PriorityType") or None),
+        ("weights", weights),
+        ("max_age_days", max_age),
+        ("age_points_per_day", per_day),
+        ("fairshare_points_per_tenth", round(weights["fairshare"] / 10.0) if weights["fairshare"] else None),
+        ("days_of_waiting_per_fairshare_tenth",
+         round(weights["fairshare"] / 10.0 / per_day, 1) if per_day and weights["fairshare"] else None),
+        ("usage_half_life_days", days(config.get("PriorityDecayHalfLife"))),
+        ("usage_reset", None if reset == "NONE" else reset.lower()),
+    ])
+
+
+PRIORITY_FIELDS = [
+    ("priority.weights", "Most points that each factor adds to the priority of a job. A factor with weight 0 "
+                         "is not used. qos and partition are the same for all the jobs of a QoS or partition."),
+    ("priority.max_age_days", "Waiting longer than this adds no more points."),
+    ("priority.age_points_per_day", "Points that a job gains for each day that it is eligible and waits."),
+    ("priority.fairshare_points_per_tenth", "Points that 0.1 of fair-share factor is worth."),
+    ("priority.days_of_waiting_per_fairshare_tenth",
+     "Days that a job must wait to gain the points of 0.1 of fair-share factor: a job of a project "
+     "with a factor 0.1 higher starts before a job that has waited this much longer."),
+    ("priority.usage_half_life_days", "Days after which past usage counts half in the fair share, or null "
+                                      "if usage does not decay."),
+    ("priority.usage_reset", "When the usage of all projects is set back to zero (e.g. monthly), or null."),
+]
+
+REASONS = OrderedDict([
+    ("Priority", "Ready to run. Jobs with a higher priority are waiting for the same nodes: see queue[].ahead."),
+    ("Resources", "Ready to run and among the next to start in the partition, when nodes become free."),
+    ("QOSGrpNodeLimit", "Ready to run. The jobs of the QoS hold all the nodes that it allows (usage probe, "
+                        "qos_nodes). Nodes are given in order of priority as running jobs end: see queue[].ahead."),
+    ("InvalidQOS", "The QoS of the job cannot be used by its account or in its partition. The job will not "
+                   "start as it is."),
+    ("MaxJobsPerAccount", "The account already runs as many jobs as its QoS allows. Starts when one ends."),
+    ("QOSMaxJobsPerUserLimit", "The user already runs as many jobs as the QoS allows. Starts when one ends."),
+    ("JobArrayTaskLimit", "The job array already runs as many tasks as its own limit (%N) allows."),
+    ("Dependency", "Waits for another job to end (--dependency). It gains no age priority meanwhile."),
+    ("DependencyNeverSatisfied", "The job that it depends on failed or was cancelled. It will not start."),
+    ("BeginTime", "Its start time (--begin) is in the future, or it was requeued and waits to be eligible again."),
+    ("JobHeldUser", "Held by the user. Release it with `scontrol release`."),
+    ("JobHeldAdmin", "Held by an administrator. Ask the service desk."),
+    ("ReqNodeNotAvail", "Nodes that it asked for are down, drained or reserved."),
+    ("AssocGrpBillingMinutes", "The project has used up its budget."),
+])
+
+
+def reason_means(reason):
+    if reason is None:
+        return None
+    if reason in REASONS:
+        return REASONS[reason]
+    if reason.startswith("Nodes required for job are DOWN"):
+        return "Nodes that it needs are down, drained, or reserved for jobs of a partition with a higher tier."
+    if reason.startswith("QOSGrp") or reason.startswith("AssocGrp"):
+        return "Ready to run. A limit on what all the jobs of its QoS or account can use together is reached."
+    if "held" in reason.lower():
+        return "Held after it failed to start. Ask the service desk if it was not held on purpose."
+    return None
+
+
+STOPPED = ("The project of the job is stopped: the only QoS that its account has now lets no job run. The "
+           "job will not start, whatever its reason says, until the project is allowed to run jobs again. "
+           "The user finds out why it was stopped, in the portal or from the PI of the project. "
+           "Submitting the job again does not help.")
+STALE_QOS = ("The job has a QoS that its account no longer has (see account_qos): the QoS of the project was "
+             "changed after the job was submitted, for example because the project was stopped, or given a "
+             "reduced priority. The job will not start as it is. The user finds out what was changed and "
+             "why, in the portal or from the PI of the project, before submitting anything again.")
+
+
+def job_ids(job):
+    """The IDs by which a job can be asked for: 123 for all the tasks of an
+    array, 123_4 for one of them."""
+    return set([job["id"], job["name"], job["name"].split("_")[0]])
+
+
+def queue_position(job, partition, queue, priorities, weights):
+    """The priority of a pending job in one of its partitions, and the jobs
+    that Slurm starts before it there."""
+    def priority(other):
+        factors = priorities.get((other["id"], partition))
+        return factors["total"] if factors else other["priority"]
+
+    factors = priorities.get((job["id"], partition))
+    entry = OrderedDict([("partition", partition)])
+    detail = OrderedDict([("total", priority(job))])
+    if factors:
+        for name in slurm.SPRIO_FACTORS:
+            detail[name] = factors[name]
+        detail["fairshare_factor"] = (round(factors["fairshare"] / float(weights["fairshare"]), 3)
+                                      if weights["fairshare"] else None)
+    entry["priority"] = detail
+
+    waiting = [other for other in queue
+               if other["state"] == "PENDING" and partition in other["partitions"]
+               and slurm.waits_for_nodes(other["reason"])]
+    entry["waiting_jobs"] = len(waiting)
+    entry["ahead"] = None
+    if slurm.waits_for_nodes(job["reason"]) and detail["total"] is not None:
+        ahead = [other for other in waiting
+                 if other["id"] != job["id"] and (priority(other) or 0) > detail["total"]]
+        own = [other for other in ahead if other["account"] == job["account"]]
+        entry["ahead"] = OrderedDict([
+            ("jobs", len(ahead)),
+            ("nodes", sum(other["nodes"] for other in ahead)),
+            ("same_account", OrderedDict([("jobs", len(own)),
+                                          ("nodes", sum(other["nodes"] for other in own))])),
+            ("by_account", by_account(ahead, 3)),
+        ])
+    return entry
+
+
+def build_jobs(system, source, publish):
+    user, now = system.user(), system.now()
+    asked = system.options.get("jobs") or []
+    queue = load_queue(system)
+    priorities = slurm.load_sprio(system.run("sprio", slurm.SPRIO, required=False))
+    priority = build_priority(system)
+    qos = slurm.load_qos(system.run("sacctmgr-qos", slurm.SACCTMGR_QOS))
+    partitions = slurm.load_partitions(system, "live")
+
+    def blocked(name):
+        return name in qos and slurm.qos_blocked(qos[name])
+
+    if asked:
+        selected = [job for job in queue if job_ids(job) & set(asked)]
+    else:
+        selected = [job for job in queue if job["user"] == user and job["state"] == "PENDING"]
+    found = set()
+    for job in selected:
+        found |= job_ids(job)
+    past = []
+    missing = [job for job in asked if job not in found]
+    if missing:
+        past = slurm.load_sacct_jobs(system.run("sacct-jobs", slurm.sacct_jobs(missing), required=False))
+        # sacct also returns the other tasks of an array when one is named.
+        past = [job for job in past if job_ids(job) & set(missing)]
+        for job in past:
+            found |= job_ids(job)
+
+    # The QoS that the account of each pending job has now. A project is
+    # stopped by replacing the QoS of its account with one that lets no job
+    # run. The jobs that it had in the queue keep the QoS that they were
+    # submitted with, and Slurm shows them with a reason that reads as if they
+    # only had to wait their turn.
+    accounts = sorted(set(job["account"] for job in selected if job["state"] == "PENDING"))
+    account_qos = {}
+    if accounts:
+        cluster = system.slurm_config().get("ClusterName") or system.cluster()
+        account_qos = slurm.load_account_qos(system.run(
+            "sacctmgr-account-qos", slurm.sacctmgr_account_qos(accounts, cluster), required=False))
+
+    items = []
+    for job in selected + past:
+        pending = job["state"] == "PENDING"
+        now_qos = sorted(account_qos.get(job["account"], [])) if pending else []
+        stopped = pending and (all(blocked(name) for name in now_qos) if now_qos else blocked(job["qos"]))
+        stale = pending and bool(now_qos) and not stopped \
+            and (job["qos"] not in now_qos or blocked(job["qos"]))
+        meaning = STOPPED if stopped else STALE_QOS if stale else reason_means(job.get("reason"))
+        open_qos = [name for name in now_qos if not blocked(name)]
+        since = job["eligible"] or job["submitted"]
+        until = now if pending else job["start"] or job.get("end")
+        item = OrderedDict([
+            ("id", job["name"]),
+            ("mine", job["user"] == user),
+            ("account", job["account"]),
+            ("partitions", job["partitions"]),
+            ("qos", job["qos"]),
+            ("project_stopped", stopped),
+            ("account_qos", now_qos),
+            ("account_partitions", sorted(
+                p["name"] for p in partitions
+                if open_qos and (p["allowqos"] is None or set(open_qos) & set(p["allowqos"]))
+                and (p["allowaccounts"] is None or job["account"] in p["allowaccounts"]))),
+            ("nodes", job["nodes"]),
+            ("time_limit", slurm_time(job["time_limit"])),
+            ("state", job["state"]),
+            ("reason", job.get("reason")),
+            ("reason_means", meaning),
+            ("submitted", iso(job["submitted"])),
+            ("eligible", iso(job["eligible"])),
+            ("waited_hours", hours(max(until - since, 0)) if since and until else None),
+            ("started", None if pending else iso(job["start"])),
+            ("estimated_start", iso(job["start"]) if pending else None),
+            ("queue", []),
+            # What the accounting database keeps of a job that has left the
+            # queue. The priority that it records is not that of the moment
+            # the job started, so it is not reported.
+            ("last_reason", job["last_reason"] if job in past else None),
+        ])
+        if pending and job in selected:
+            item["queue"] = [queue_position(job, partition, queue, priorities, priority["weights"])
+                             for partition in job["partitions"]]
+        items.append(item)
+    return OrderedDict([
+        ("user", user),
+        ("now", iso(now)),
+        ("priority", priority),
+        ("jobs", items),
+        ("not_found", [job for job in asked if job not in found]),
+    ])
+
+
+def jobs_priority_cell(row):
+    if not row["queue"] or row["queue"][0]["priority"]["total"] is None:
+        return ""
+    return str(row["queue"][0]["priority"]["total"])
+
+
+def jobs_ahead_cell(row):
+    if not row["queue"] or not row["queue"][0]["ahead"]:
+        return ""
+    ahead = row["queue"][0]["ahead"]
+    return "%d (%d nodes)" % (ahead["jobs"], ahead["nodes"])
+
+
+JOBS = Probe(
+    name="jobs",
+    scope="state",
+    description="Why jobs wait: the jobs named with --job (default: the pending jobs of the person "
+                "running the probe), with what each waits for, how long it has waited, the factors "
+                "of its priority, and the jobs that start before it.",
+    sources={"live": "`squeue`, `sprio`, `scontrol show config`, and `sacct` for jobs that have left the queue"},
+    build=build_jobs,
+    rows=lambda model: model["jobs"],
+    columns=[
+        ("Job", lambda row: code(row["id"])),
+        ("Account", lambda row: code(row["account"])),
+        ("Partition", lambda row: ", ".join(code(name) for name in row["partitions"])),
+        ("Nodes", lambda row: str(row["nodes"])),
+        ("State", lambda row: row["state"]),
+        ("Reason", lambda row: row["reason"] or ""),
+        ("Waited (hours)", lambda row: "" if row["waited_hours"] is None else str(row["waited_hours"])),
+        ("Priority", jobs_priority_cell),
+        ("Jobs ahead", jobs_ahead_cell),
+    ],
+    fields=OrderedDict(PRIORITY_FIELDS + [
+        ("user", "The person running the probe, who is not always the owner of the jobs asked for."),
+        ("now", "When the queue was read. All times are in the time zone of the cluster."),
+        ("jobs[]", "One entry for each job. A job array with pending tasks is one entry (123_[0-9]); "
+                   "ask for 123 to get all its tasks, running and past ones too."),
+        ("jobs[].mine", "Whether the job belongs to the person running the probe. Owners are not named."),
+        ("jobs[].qos", "The QoS that the job was submitted with. It does not change when the QoS of its "
+                       "account is changed later."),
+        ("jobs[].project_stopped", "For a pending job: true if its account now has only a QoS that lets no "
+                                   "job run. CSCS gives such a QoS (stop) to a project that is stopped, for "
+                                   "example because it has used its budget or has ended. The job will not "
+                                   "start, whatever its reason: Slurm shows MaxJobsPerAccount, "
+                                   "QOSMaxJobsPerUserLimit or InvalidQOS. Its priority does not matter."),
+        ("jobs[].account_qos", "For a pending job: the QoS that its account has now. If the QoS of the job "
+                               "is not one of them, or is one that lets no job run while the account has "
+                               "others, the job will not start as it is (reason InvalidQOS, or a limit on "
+                               "jobs): the project was stopped, given a QoS of reduced priority, or "
+                               "started again, after the job was submitted. Empty if not known."),
+        ("jobs[].account_partitions", "For a pending job: the partitions in which the account can run "
+                                      "jobs with the QoS that it has now. Empty if the project is stopped."),
+        ("jobs[].time_limit", "Longest that the job may run, as [days-]hh:mm:ss. Shorter jobs are "
+                              "backfilled more easily."),
+        ("jobs[].reason", "Why a pending job is not running, as squeue gives it. Slurm sets it when it "
+                          "last looked at the job, so of two jobs that wait for the same nodes one can "
+                          "show Priority and the other QOSGrpNodeLimit."),
+        ("jobs[].reason_means", "What the reason means on these clusters, or null for one that is not "
+                                "listed."),
+        ("jobs[].eligible", "Since when a pending job is ready to run: after its dependencies and start "
+                            "time. Age priority counts from here."),
+        ("jobs[].waited_hours", "For a pending job, hours since it became eligible; for others, hours "
+                                "from eligible (or submitted) to its start, or to its end if it never "
+                                "started."),
+        ("jobs[].estimated_start", "When the scheduler now expects to start a pending job, or null if it "
+                                   "has not planned it. It changes as jobs are submitted and end early, "
+                                   "and can be earlier than queue[].ahead suggests when the job fits in "
+                                   "a gap (backfill). Give it to the user as an estimate."),
+        ("jobs[].queue[]", "For a pending job, one entry for each partition that it was submitted to. "
+                           "Empty for jobs that are not pending."),
+        ("jobs[].queue[].priority", "The priority of the job, and the points from each factor (see "
+                                    "priority.weights). Only age and fairshare differ between jobs of "
+                                    "the same partition and QoS. Factors are missing where sprio does "
+                                    "not list the job."),
+        ("jobs[].queue[].priority.nice", "Points that the owner of the job took off its priority, with "
+                                         "`sbatch --nice=N` or `scontrol update JobId=<id> Nice=N`, to let "
+                                         "other jobs go first. 0 unless they did. Compare N with "
+                                         "priority.age_points_per_day."),
+        ("jobs[].queue[].priority.fairshare_factor", "Fair-share factor of the account of the job, 0 to "
+                                                     "1: fairshare points divided by their weight. Low "
+                                                     "when the project has used more than its share: "
+                                                     "see the fairshare probe."),
+        ("jobs[].queue[].waiting_jobs", "Pending jobs of the partition that are ready and wait for nodes."),
+        ("jobs[].queue[].ahead", "Of those, the ones with a higher priority, which start first, their "
+                                 "nodes, and the three accounts with the most. Null if the job does not "
+                                 "wait for nodes. A small job can still start earlier, by backfill."),
+        ("jobs[].queue[].ahead.same_account", "The jobs ahead that are of the account of the job itself: "
+                                              "the user's own earlier jobs and those of the other members "
+                                              "of the project. They have the same fair share, so they are "
+                                              "ahead by age, and their owners can let this job pass with "
+                                              "nice."),
+        ("jobs[].last_reason", "Only for a job that has left the queue: the last reason that it was "
+                               "pending for, or null."),
+        ("not_found", "Jobs that were asked for and are neither in the queue nor in the accounting "
+                      "database, or belong to another user where the cluster hides those."),
+    ]),
+)
+
+
+def user_accounts(system):
+    """The accounts of the person running the probe. `root` is the top of the
+    tree, which staff are also associated with: it is not a project."""
+    cluster = system.slurm_config().get("ClusterName") or system.cluster()
+    assoc = slurm.load_assoc(system.run("sacctmgr-assoc", slurm.sacctmgr_assoc(system.user(), cluster)))
+    names = []
+    for entry in assoc:
+        if entry["account"] not in names and entry["account"] != "root":
+            names.append(entry["account"])
+    return names
+
+
+def build_fairshare(system, source, publish):
+    user = system.user()
+    asked = system.options.get("accounts") or user_accounts(system)
+    tree = slurm.load_sshare(system.run("sshare", slurm.SSHARE))
+    queue = load_queue(system)
+
+    items, missing = [], []
+    for name in asked:
+        if name not in tree:
+            missing.append(name)
+            continue
+        node = tree[name]
+        # Fair share compares an account with its siblings. Where each project
+        # is alone under a parent of its own, the parent is what is compared.
+        level = node
+        for parent in [name] + node["parents"][::-1]:
+            if tree[parent]["shares"] is not None and tree[parent]["shares"] < 1:
+                level = tree[parent]
+                break
+        factors = sorted(set(node["users"].values()))
+        factor = node["users"].get(user, factors[-1] if factors else None)
+        usage_to_share = None
+        if level["shares"] and level["usage"] is not None:
+            usage_to_share = round(level["usage"] / level["shares"], 2)
+        partitions = OrderedDict()
+        for job in queue:
+            if job["account"] != name or job["state"] not in ("RUNNING", "PENDING"):
+                continue
+            for partition in job["partitions"]:
+                entry = partitions.setdefault(partition, OrderedDict([
+                    ("running_jobs", 0), ("running_nodes", 0), ("waiting_jobs", 0), ("waiting_nodes", 0),
+                    ("other_pending_jobs", 0)]))
+                if job["state"] == "RUNNING":
+                    entry["running_jobs"] += 1
+                    entry["running_nodes"] += job["nodes"]
+                elif slurm.waits_for_nodes(job["reason"]):
+                    entry["waiting_jobs"] += 1
+                    entry["waiting_nodes"] += job["nodes"]
+                else:
+                    entry["other_pending_jobs"] += 1
+        items.append(OrderedDict([
+            ("account", name),
+            ("member", user in node["users"]),
+            ("path", [OrderedDict([("name", parent), ("share", tree[parent]["shares"]),
+                                   ("usage", tree[parent]["usage"]), ("level_fs", tree[parent]["level_fs"])])
+                      for parent in node["parents"][1:] + [name]]),
+            ("compared_as", level["name"]),
+            ("share", level["shares"]),
+            ("usage", level["usage"]),
+            ("usage_to_share", usage_to_share),
+            ("level_fs", level["level_fs"]),
+            ("fairshare_factor", factor),
+            ("fairshare_factor_differs_by_user", len(factors) > 1),
+            ("partitions", OrderedDict(sorted(partitions.items()))),
+        ]))
+    return OrderedDict([
+        ("user", user),
+        ("priority", build_priority(system)),
+        ("accounts", items),
+        ("not_found", missing),
+    ])
+
+
+def percent(value):
+    return "" if value is None else "%.1f%%" % (100 * value)
+
+
+FAIRSHARE = Probe(
+    name="fairshare",
+    scope="state",
+    description="Whether projects are ahead of or behind their share of the cluster, which sets the "
+                "fair-share part of the priority of their jobs: the accounts named with --account "
+                "(default: those of the person running the probe), and what each has in the queue.",
+    sources={"live": "`sshare`, `squeue`, `sacctmgr show assoc` and `scontrol show config`"},
+    build=build_fairshare,
+    rows=lambda model: model["accounts"],
+    columns=[
+        ("Account", lambda row: code(row["account"])),
+        ("Share", lambda row: percent(row["share"])),
+        ("Usage", lambda row: percent(row["usage"])),
+        ("Usage / share", lambda row: "" if row["usage_to_share"] is None else str(row["usage_to_share"])),
+        ("Fair-share factor", lambda row: "" if row["fairshare_factor"] is None
+         else str(row["fairshare_factor"])),
+        ("Running nodes", lambda row: str(sum(p["running_nodes"] for p in row["partitions"].values()))),
+        ("Waiting jobs", lambda row: str(sum(p["waiting_jobs"] for p in row["partitions"].values()))),
+    ],
+    fields=OrderedDict(PRIORITY_FIELDS + [
+        ("accounts[].member", "Whether the person running the probe can submit with the account."),
+        ("accounts[].path", "The entries of the fair-share tree from the top down to the account, each "
+                            "with its share and usage among the entries next to it under the same parent. "
+                            "Slurm compares at the top first: a project in a group that is far ahead of "
+                            "its share is behind every project of the other groups."),
+        ("accounts[].compared_as", "The entry of path that share, usage, usage_to_share and level_fs "
+                                   "below are of: the lowest one that has other entries next to it. It "
+                                   "is the account, a parent that holds only this account, or a group of "
+                                   "projects (then the numbers are of the whole group, not of this "
+                                   "project)."),
+        ("accounts[].share", "Fraction of the cluster that the project is meant to use, among the "
+                             "projects that it is compared with. It follows from the allocation of the "
+                             "project."),
+        ("accounts[].usage", "Fraction that it used of what it and the entries next to it used, since the "
+                             "last reset and with the decay of priority.usage_reset and "
+                             "priority.usage_half_life_days. Usage is of the project: all its members "
+                             "together."),
+        ("accounts[].usage_to_share", "usage divided by share. Above 1, the project is ahead of its "
+                                      "share and its jobs lose priority; 10 means ten times its share."),
+        ("accounts[].level_fs", "share divided by usage, as sshare prints it (LevelFS); null if the "
+                                "project has used nothing."),
+        ("accounts[].fairshare_factor", "0 to 1. Times priority.weights.fairshare, it is the fairshare "
+                                        "points of every job of the account, whoever submits it. Slurm "
+                                        "ranks every user of the cluster by the level_fs of their "
+                                        "account and spreads the factor evenly over the ranks: 0.1 "
+                                        "means that 90% of them are better placed. Most have used "
+                                        "nothing and rank at the top, so the projects that do run jobs "
+                                        "all have low factors, close together. Compare factors between "
+                                        "accounts; do not read one as a fraction of a share."),
+        ("accounts[].fairshare_factor_differs_by_user", "True if the members of the account do not all "
+                                                        "have the same factor; the value given is then "
+                                                        "that of the person running the probe, or the "
+                                                        "highest."),
+        ("accounts[].partitions", "For each partition where the account has jobs: running jobs and "
+                                  "their nodes, pending jobs that wait for nodes, and other pending "
+                                  "jobs (dependencies, holds, limits on jobs)."),
+        ("not_found", "Accounts that were asked for and are not in the fair-share tree of this cluster."),
+    ]),
+)
+
+
+def wait_stats(seconds):
+    ordered = sorted(seconds)
+    count = len(ordered)
+
+    def quantile(q):
+        return hours(ordered[min(count - 1, int(count * q))])
+
+    return OrderedDict([
+        ("jobs", count),
+        ("median", quantile(0.5)),
+        ("p75", quantile(0.75)),
+        ("p90", quantile(0.9)),
+        ("max", hours(ordered[-1])),
+        ("over_24h", round(sum(1 for value in ordered if value > 86400) / float(count), 3)),
+    ])
+
+
+# An account with fewer started jobs than this says little about waiting times.
+WAITS_MIN_JOBS = 10
+
+
+def build_waits(system, source, publish):
+    period = system.options.get("days") or 7
+    accounts = system.options.get("accounts") or user_accounts(system)
+    rows = slurm.load_sacct_waits(system.run("sacct-waits", slurm.sacct_waits(period)),
+                                  system.now() - period * 86400)
+    partitions = OrderedDict()
+    for partition, account, seconds in rows:
+        entry = partitions.setdefault(partition, {"all": [], "accounts": {}})
+        entry["all"].append(seconds)
+        entry["accounts"].setdefault(account, []).append(seconds)
+
+    items = []
+    for name in sorted(partitions):
+        entry = partitions[name]
+        stats = dict((account, wait_stats(values)) for account, values in entry["accounts"].items())
+        longest = sorted((account for account, stat in stats.items() if stat["jobs"] >= WAITS_MIN_JOBS),
+                         key=lambda account: (-stats[account]["median"], account))[:3]
+
+        def account_entry(account):
+            return OrderedDict([("account", account)] + list(stats[account].items()))
+
+        item = OrderedDict([("name", name)] + list(wait_stats(entry["all"]).items()))
+        item["accounts"] = [account_entry(account) for account in accounts if account in stats]
+        item["longest_waits"] = [account_entry(account) for account in longest]
+        items.append(item)
+    return OrderedDict([("days", period), ("partitions", items)])
+
+
+WAITS = Probe(
+    name="waits",
+    scope="state",
+    description="How long jobs have waited lately: for the jobs that started in the last --days days "
+                "(default 7), the hours from eligible to start in each partition, for all projects and "
+                "for the accounts named with --account (default: those of the person running the probe). "
+                "Reads the accounting database: takes a few seconds.",
+    sources={"live": "`sacct --allusers` and `sacctmgr show assoc`"},
+    build=build_waits,
+    rows=lambda model: model["partitions"],
+    columns=[
+        ("Partition", lambda row: code(row["name"])),
+        ("Jobs started", lambda row: str(row["jobs"])),
+        ("Median wait (hours)", lambda row: str(row["median"])),
+        ("90% within (hours)", lambda row: str(row["p90"])),
+        ("Waited over 24 hours", lambda row: percent(row["over_24h"])),
+    ],
+    fields=OrderedDict([
+        ("days", "The period: jobs that started in the last this many days."),
+        ("partitions[].jobs", "Jobs that started in the partition in the period. Each task of a job "
+                              "array is a job. Jobs that are still pending are not counted, so a queue "
+                              "that grows looks better here than it is: see the usage and jobs probes."),
+        ("partitions[].median", "Hours that half of the jobs waited at most, from eligible to start."),
+        ("partitions[].p75", "Hours that 75% of the jobs waited at most."),
+        ("partitions[].p90", "Hours that 90% of the jobs waited at most."),
+        ("partitions[].max", "Longest wait in hours."),
+        ("partitions[].over_24h", "Fraction of the jobs that waited more than 24 hours."),
+        ("partitions[].accounts", "The same numbers for the jobs of each account asked for that "
+                                    "started jobs in the partition."),
+        ("partitions[].longest_waits", "The three accounts with the longest median wait, of those "
+                                         "with at least 10 started jobs. Long waits of a few projects "
+                                         "next to a short median for all are the effect of fair share: "
+                                         "see the fairshare probe."),
     ]),
 )
 
@@ -981,7 +1598,8 @@ ACCESS = Probe(
 
 
 PROBES = OrderedDict((probe.name, probe) for probe in
-                     (PARTITIONS, NODETYPES, NODES, FILESYSTEMS, VERSIONS, USAGE, ACCESS))
+                     (PARTITIONS, NODETYPES, NODES, FILESYSTEMS, VERSIONS, USAGE, ACCESS,
+                      JOBS, FAIRSHARE, WAITS))
 
 
 def published():

@@ -20,8 +20,10 @@ probes.py.
 
 Runs on the login nodes, which provide Python 3.6: no f-strings.
 """
+import math
 import os
 import re
+import time
 from collections import OrderedDict
 
 from system import ProbeError
@@ -464,4 +466,200 @@ def load_assoc(text):
             "qos": name_list(qos) or [],
             "default_qos": default or None,
         })
+    return accounts
+
+
+# -- queue --------------------------------------------------------------------
+
+# The reasons of a pending job that is ready to run and waits for nodes. Slurm
+# starts these in the order of their priority. Every other reason is a
+# condition of the job itself: a dependency, a hold, a start time, or a limit
+# on the number of jobs.
+def waits_for_nodes(reason):
+    return reason in ("Priority", "Resources") or reason.startswith("QOSGrp") \
+        or reason.startswith("AssocGrp")
+
+
+def timestamp(value):
+    """Seconds since the epoch of a time that Slurm printed with
+    SLURM_TIME_FORMAT=standard, or None where it printed no time (N/A, Unknown,
+    None)."""
+    try:
+        return int(time.mktime(time.strptime(value.strip(), "%Y-%m-%dT%H:%M:%S")))
+    except ValueError:
+        return None
+
+
+# %A is the job ID that sprio uses; for the pending tasks of a job array it is
+# that of the array, and %i shows the tasks (123_[0-9]). The reason is last: it
+# can be a sentence.
+SQUEUE_QUEUE = ["squeue", "--noheader", "-o", "%A|%F|%i|%P|%T|%a|%u|%q|%D|%Q|%V|%S|%l|%r"]
+SQUEUE_ELIGIBLE = ["squeue", "--noheader", "--states=PENDING", "-O", "JobID:30|,EligibleTime:30|"]
+
+
+def load_queue(text, eligible=""):
+    """Every job in the queue. A job array with pending tasks is one entry."""
+    since = {}
+    for line in eligible.splitlines():
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) >= 2 and parts[0]:
+            since[parts[0]] = timestamp(parts[1])
+    jobs = []
+    for line in text.splitlines():
+        parts = line.strip().split("|", 13)
+        if len(parts) < 14:
+            continue
+        jobs.append({
+            "id": parts[0],
+            "name": parts[2],
+            "time_limit": parts[12],
+            "partitions": parts[3].split(","),
+            "state": parts[4],
+            "account": parts[5],
+            "user": parts[6],
+            "qos": parts[7],
+            "nodes": int(parts[8]) if parts[8].isdigit() else 0,
+            "priority": int(parts[9]) if parts[9].isdigit() else None,
+            "submitted": timestamp(parts[10]),
+            "eligible": since.get(parts[0]),
+            # For a running job, when it started; for a pending one, when the
+            # scheduler expects to start it, if it has planned that far.
+            "start": timestamp(parts[11]),
+            "reason": parts[13] if parts[4] == "PENDING" else None,
+        })
+    return jobs
+
+
+# %N is the nice value of the job, which is taken off its priority.
+SPRIO = ["sprio", "--noheader", "-o", "%i|%r|%Y|%A|%F|%Q|%P|%B|%J|%N"]
+SPRIO_FACTORS = ("age", "fairshare", "qos", "partition", "assoc", "job_size", "nice")
+
+
+def load_sprio(text):
+    """The priority of each pending job in each of its partitions, and the
+    points that each factor adds to it: (job, partition) -> factors."""
+    priorities = {}
+    for line in text.splitlines():
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) < 10 or not parts[2].isdigit():
+            continue
+        entry = OrderedDict([("total", int(parts[2]))])
+        for name, value in zip(SPRIO_FACTORS, parts[3:]):
+            entry[name] = int(value) if value.lstrip("-").isdigit() else 0
+        priorities[(parts[0], parts[1])] = entry
+    return priorities
+
+
+SSHARE = ["sshare", "--all", "--parsable2", "--noheader",
+          "-o", "Account,User,RawShares,NormShares,RawUsage,EffectvUsage,LevelFS,FairShare"]
+
+
+def number(value):
+    """A number that sshare printed, or None where it printed none or `inf`
+    (the level fair share of an account that has used nothing)."""
+    try:
+        value = float(value)
+    except ValueError:
+        return None
+    return None if math.isinf(value) or math.isnan(value) else value
+
+
+def load_sshare(text):
+    """The fair-share tree: account -> its shares and usage, the accounts above
+    it, and the fair-share factor of each of its users. sshare indents the name
+    of an account by its depth in the tree."""
+    accounts, path = OrderedDict(), []
+    for line in text.splitlines():
+        parts = line.split("|")
+        if len(parts) < 8:
+            continue
+        name = parts[0].strip()
+        depth = len(parts[0]) - len(parts[0].lstrip(" "))
+        if parts[1]:
+            if name in accounts and number(parts[7]) is not None:
+                accounts[name]["users"][parts[1]] = number(parts[7])
+            continue
+        path = path[:depth] + [name]
+        accounts[name] = {
+            "name": name,
+            "parents": path[:-1],
+            "shares": number(parts[3]),
+            "raw_usage": number(parts[4]),
+            "usage": number(parts[5]),
+            "level_fs": number(parts[6]),
+            "users": OrderedDict(),
+        }
+    return accounts
+
+
+def sacct_jobs(jobs):
+    return ["sacct", "--allocations", "--noheader", "--parsable2", "--jobs", ",".join(jobs),
+            "-o", "JobID,User,Account,Partition,QOS,State,ReqNodes,Timelimit,Submit,Eligible,Start,End,Reason"]
+
+
+def load_sacct_jobs(text):
+    """Jobs from the accounting database, which also has those that have left
+    the queue."""
+    jobs = []
+    for line in text.splitlines():
+        parts = line.split("|", 12)
+        if len(parts) < 13:
+            continue
+        jobs.append({
+            "id": parts[0],
+            "name": parts[0],
+            "user": parts[1],
+            "account": parts[2],
+            "partitions": parts[3].split(","),
+            "qos": parts[4],
+            # "CANCELLED by 1234" names a user ID.
+            "state": parts[5].split(" ")[0],
+            "nodes": int(parts[6]) if parts[6].isdigit() else 0,
+            "time_limit": parts[7],
+            "priority": None,
+            "submitted": timestamp(parts[8]),
+            "eligible": timestamp(parts[9]),
+            "start": timestamp(parts[10]),
+            "end": timestamp(parts[11]),
+            "last_reason": parts[12] if parts[12] not in ("", "None") else None,
+        })
+    return jobs
+
+
+def sacct_waits(days):
+    return ["sacct", "--allusers", "--allocations", "--noheader", "--parsable2",
+            "--starttime", "now-%ddays" % days, "--endtime", "now",
+            "-o", "Partition,Account,Eligible,Start"]
+
+
+def load_sacct_waits(text, since):
+    """How long each job that started after `since` had waited, in seconds from
+    when it became eligible to run: [(partition, account, seconds)]."""
+    waits = []
+    for line in text.splitlines():
+        parts = line.split("|")
+        if len(parts) < 4:
+            continue
+        eligible, start = timestamp(parts[2]), timestamp(parts[3])
+        if eligible is None or start is None or start < since:
+            continue
+        waits.append((parts[0], parts[1], max(start - eligible, 0)))
+    return waits
+
+
+def sacctmgr_account_qos(accounts, cluster):
+    """The associations of the accounts themselves (user=), not of their users."""
+    return ["sacctmgr", "-nP", "show", "assoc", "where", "account=" + ",".join(accounts), "user=",
+            "cluster=" + cluster, "format=account,qos"]
+
+
+def load_account_qos(text):
+    """The QoS that each account has now: account -> names."""
+    accounts = {}
+    for line in text.splitlines():
+        parts = line.split("|")
+        if len(parts) < 2 or not parts[0]:
+            continue
+        names = accounts.setdefault(parts[0], [])
+        names.extend(name for name in name_list(parts[1]) or [] if name not in names)
     return accounts

@@ -94,7 +94,7 @@ Every probe has a scope, which controls where its output is allowed to go.
 | Scope | Describes | Probes | Written to `generated/clusters/`? |
 |---|---|---|---|
 | `config` | How the system is set up | `partitions`, `nodetypes`, `nodes`, `filesystems`, `versions` | yes |
-| `state` | What the system is doing right now | `usage` | never |
+| `state` | What the system is doing right now | `usage`, `jobs`, `fairshare`, `waits` | never |
 | `user` | What the person running the probe has access to | `access` | never |
 
 Only `config` probes are written to files and included in the documentation.
@@ -167,6 +167,23 @@ The agent could piece together the answer like this:
 * `partitions` shows that the pool has 1343 nodes (`nodes.pool`), but only 400 are usable (`nodes.usable`), because the `normalp` QoS sets `GrpTRES node=400` (`nodes.limited_by`);
 * `usage` shows that 399 of those 400 nodes are already in use, and that the most common reason for pending jobs is `QOSGrpNodeLimit`;
 * `access` lists the other partitions and QoS that the user could submit to instead.
+
+Three of the `state` probes answer questions about particular jobs and projects, which are named with options:
+
+```console
+$ ./probes/probe.sh --live --format json --job 1234,1235 --account proj1 jobs fairshare
+$ ./probes/probe.sh --live --format json --days 7 waits
+```
+
+| Probe | Reads from | Reports |
+|---|---|---|
+| `jobs` | `squeue`, `sprio`, and `sacct` for jobs that have left the queue | For the jobs of `--job` (default: the user's pending jobs): what each waits for, how long it has waited, the points of each priority factor, and the jobs that start before it. Also the priority weights, as points per day of waiting. |
+| `fairshare` | `sshare`, `squeue` | For the accounts of `--account` (default: the user's): the share and the usage of the project, the fair-share factor of its jobs, and its running and waiting jobs in each partition. |
+| `waits` | `sacct --allusers` | For the jobs that started in the last `--days` days: how long they waited in each partition, for all projects, for the accounts of `--account`, and for the projects that waited longest. |
+
+`usage` also reports who holds the nodes of each partition: the accounts with the most nodes, and the number of nodes of the largest user.
+These probes name projects, because the questions are about projects, but they never name a user other than the owner of a job that was asked for.
+They show only what Slurm shows to the person who runs them: on a cluster with `PrivateData` set, that is less.
 
 The `cscs-cluster-probes` skill in `skills/cscs-cluster-probes/SKILL.md` tells an agent which probe to use for which kind of question.
 The site build packs the skill with a copy of `probe.sh` and `lib/`, and users install it from <https://docs.cscs.ch/agents/>.
@@ -287,4 +304,4 @@ The probes have to run on a login node without any setup.
 Login nodes currently have Python 3.6, so the code only uses the standard library, and avoids newer features such as f-strings and `date.fromisoformat`.
 `probe.sh` is a small wrapper that sets a fixed system `PATH` and then runs `lib/cli.py`.
 
-`SINFO_FORMAT`, `SQUEUE_FORMAT` and `SLURM_TIME_FORMAT` are set for everyone in `/etc/profile.d/cscs.sh`, so every call to `sinfo` passes its own `-o` format explicitly.
+`SINFO_FORMAT`, `SQUEUE_FORMAT` and `SLURM_TIME_FORMAT` are set for everyone in `/etc/profile.d/cscs.sh`, so every call to `sinfo` and `squeue` passes its own `-o` format explicitly, and `lib/system.py` runs every command with `SLURM_TIME_FORMAT=standard`.

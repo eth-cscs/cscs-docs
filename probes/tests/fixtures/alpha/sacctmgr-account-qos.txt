@@ -1,0 +1,4 @@
+proj1|normal
+proj2|normal
+proj3|normal
+proj4|stop

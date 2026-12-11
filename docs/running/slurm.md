@@ -66,15 +66,164 @@ $ sbatch --account=g123 ./job.sh
 ...
 ```
 
+[](){#ref-slurm-priority}
 ## Prioritisation and scheduling
 
-Job priorities are determined based on each project's resource usage relative to its quarterly allocation, as well as in comparison to other projects.
-An aging factor is also applied to each job in the queue to ensure fairness over time.
+A job that is submitted when the nodes of its partition are busy waits in the queue.
+Slurm gives every waiting job a priority, a number that it calculates again every few minutes, and starts the jobs with the highest priority first as nodes become free.
 
-Since users from various projects are continuously submitting jobs, the relative priority of jobs is dynamic and may change frequently.
-As a result, estimated start times are approximate and subject to change based on new job submissions.
+!!! agents "Ask a coding agent about your jobs"
+    The [`cscs-cluster-probes` agent skill][ref-agents-skills] evalutes different sources for information about your jobs, to explain your job status.
+    With the skill installed, ask your agent a question like:
 
-Additionally, short-duration jobs may be selected for backfilling — a process where the scheduler fills in available time slots while preparing to run a larger, higher-priority job.
+    > why is my job 1234567 waiting in the queue for over 24 hours?
+
+### Why a job is pending
+
+The `REASON` column of `squeue` gives the reason why a pending job is not running.
+
+```console title="the reason that each of your pending jobs is waiting"
+$ squeue --me --states=PENDING --format="%.10i %.10P %.6D %.11l %.20V %r"
+     JOBID  PARTITION  NODES  TIME_LIMIT          SUBMIT_TIME REASON
+   1234567     normal      4    12:00:00  2026-03-09T18:51:31 Priority
+   1234570     normal      1     1:00:00  2026-03-10T09:12:07 Dependency
+```
+
+The reasons fall into two groups.
+
+A job with one of the following reasons is ready to run, and is waiting for nodes, and will be started in order of priority.
+
+| Reason | The job is waiting because |
+|---|---|
+| `Priority` | jobs with a higher priority are waiting for the same nodes |
+| `Resources` | it is among the next jobs to start, and the nodes that it needs are not free yet |
+| `QOSGrpNodeLimit` | the jobs of its partition already hold all the nodes that the partition can use, see [QoS limits][ref-slurm-partitions-qos]: if the job can run in another partition of the cluster, it may start sooner there |
+
+A job with any other reason is waiting for something else, and neither its priority nor the time that it has waited changes when it starts.
+The most common are:
+
+| Reason | The job is waiting because |
+|---|---|
+| `Dependency` | a job that it depends on (`--dependency`) has not finished |
+| `DependencyNeverSatisfied` | a job that it depends on failed or was cancelled: the job will never start, cancel it |
+| `BeginTime` | its start time (`--begin`) is in the future |
+| `JobHeldUser` | you held it: release it with `scontrol release <jobid>` |
+| `QOSMaxJobsPerUserLimit`, `MaxJobsPerAccount` | you, or your project, are already running as many jobs as the partition allows, or your project has been [stopped][ref-slurm-priority-stopped] |
+| `JobArrayTaskLimit` | the job array already runs as many tasks as its own limit (`--array=0-99%4`) allows |
+| `InvalidQOS` | the job cannot run with its account in this partition: the job will not start there, see [stopped projects][ref-slurm-priority-stopped] |
+
+[](){#ref-slurm-priority-stopped}
+!!! warning "Jobs of a stopped project do not start"
+    A project that can no longer run jobs, for example because it has used its compute budget or has reached its end date, is given the QoS `stop`, which allows no running jobs.
+    The jobs that it has in the queue stay there, with a reason that reads as if they only had to wait for another job to end, or were submitted wrongly: `MaxJobsPerAccount`, `QOSMaxJobsPerUserLimit` or `InvalidQOS`.
+    They will not start, however long they wait.
+
+    A job keeps the QoS that it was submitted with, so look at the QoS of the account, not at that of the job:
+
+    ```console title="check the QoS of each of your accounts"
+    $ sacctmgr --noheader --parsable2 show assoc where user=$USER format=account,qos
+    g123|stop
+    g152|normal
+    ```
+
+    If an account shows `stop`, check the budget and the dates of the project in the [project management portal][ref-account-waldur], or ask the PI of the project.
+    Submitting the jobs again does not help while the project is stopped.
+
+[](){#ref-slurm-priority-factors}
+### How the priority is calculated
+
+The priority of a job is the sum of a few numbers, of which two differ over time for jobs:
+
+**Fair share**
+:   Compares how much of your project's allocation has been used.
+    A project that has used less than its share gets a higher value, and one that has used more gets a lower value, so that every project can use its allocation over the allocation period.
+    It is calculated for the project, not for each person: every job of a project gets the same value, whoever submits it and however much they have used themselves.
+    The value rises again as the other projects use their share, and when the usage of all projects is reset at the start of a new accounting period.
+
+**Age**
+:   Grows for as long as the job is ready to run and waiting, up to a maximum.
+    It makes sure that the jobs of a project that is ahead of its share are delayed, not blocked.
+    A job that waits for a dependency or a start time, or that is held, does not gain age.
+
+The other parts are the same for all the jobs of a partition and QoS.
+
+```console title="the parts of the priority of a pending job"
+$ sprio --jobs=1234567
+          JOBID PARTITION   PRIORITY       SITE        AGE      ASSOC  FAIRSHARE  PARTITION        QOS
+        1234567 normal        134500          0       7500          0      25000       2000     100000
+$ sprio --weights
+          JOBID PARTITION   PRIORITY       SITE        AGE      ASSOC  FAIRSHARE  PARTITION        QOS
+        Weights                               1     140000          0     250000       2000     100000
+```
+
+The weights are the largest value that each part can have, and they differ between clusters.
+`PriorityMaxAge` in the output of `scontrol show config` is the time after which a waiting job has the full age value.
+The numbers here are an example: with these weights and a maximum age of 14 days, a job gains 10000 points for every day that it waits.
+The job above has waited for 18 hours, and its project has a tenth of the largest fair share value.
+A job of a project whose fair share value is 25000 points higher starts before it, unless it is submitted more than two and a half days later.
+
+This explains two things that can look wrong at first.
+
+* A job that was just submitted can start before one that has waited for a day, because its project has used less of its share.
+* A project that has used far more than its share can still have many jobs running, because they waited for several days and their age made up for their low fair share.
+  When such a project submits many jobs at once, they can take most of the nodes of a partition for as long as it takes to run them.
+
+A job that is running is not stopped to make room for a job with a higher priority.
+The exception is a partition whose jobs can be *preempted*, which is described on the page of each [cluster][ref-alps-clusters].
+So a project can have jobs running that started before your job was submitted, while your job has a higher priority than its waiting jobs.
+
+??? question "When will my job start?"
+    Slurm estimates the start time of the jobs that it expects to start soon.
+
+    ```console title="the start time that Slurm expects for a pending job"
+    $ squeue --jobs=1234567 --start
+    ```
+
+    The estimate assumes that every running job uses its whole time limit, and it does not know about jobs that have not been submitted yet.
+    A job often starts earlier, because running jobs finish early, and sometimes later, because a job with a higher priority is submitted.
+    Jobs with no estimate have not been planned yet.
+
+[](){#ref-slurm-priority-reduce}
+### Reducing the waiting time
+
+* Ask for the time that the job needs, not the maximum of the partition.
+  While Slurm collects nodes for a large job, it starts smaller jobs on those nodes if they finish before the large job is due to start.
+  This is called backfilling, and a job with a short time limit and few nodes is much more likely to be backfilled.
+* Submit with the right account, if you are a member of more than one project: the fair share is that of the account of the job.
+* Look at the other partitions of the cluster.
+  One whose jobs can be preempted can have free nodes when the default partition is full, and the `debug` partition starts short test jobs quickly.
+  The partitions and their limits are listed on the page of each [cluster][ref-alps-clusters].
+* Spread the work of your project over the allocation period.
+  A project that uses its allocation early has a low priority for the rest of the period, for all its members.
+  Your usage, and that of the other members of the project, is shown in the [project management portal][ref-account-waldur].
+* Submit jobs when you need them.
+  Age counts from when a job is ready to run, but cancelling and resubmitting a job sets its age back to zero.
+
+If you think that the priority of your jobs is wrong, [contact us][ref-get-in-touch] with the job IDs.
+
+[](){#ref-slurm-priority-nice}
+### Letting an urgent job go first
+
+Because fair share is calculated for the project, you cannot raise the priority of one job above that of the other jobs of your project.
+You can lower the priority of jobs instead, with their nice value, a number that is taken off the priority of a job.
+
+```console title="lower the priority of a new job, and of a job that is already pending"
+$ sbatch --nice=10000 job.sh
+$ scontrol update JobId=<jobid> Nice=10000
+```
+
+Use this when an urgent job is waiting behind other jobs of the same project.
+
+* If the other jobs are yours, set a nice value on them.
+* If they belong to other members of your project, ask them to set a nice value on their pending jobs, and to submit with `--nice` while your urgent job is waiting.
+
+The jobs of a project have the same fair share, so they are ordered by their age: the nice value has to be larger than the age that the other jobs have gained over the urgent one.
+In the example above a day of waiting is worth 10000 points, so a value of 10000 lets a job pass the jobs of its project that were submitted up to a day before it.
+
+!!! note
+    * The nice value lowers the priority of a job against the jobs of every project, not only those of your own, so a job with a nice value starts later than it would have.
+    * You can only set a nice value on your own jobs, and only a positive one: a negative value, which would raise the priority, is refused.
+    * It does not help if the jobs that are ahead of yours belong to other projects.
 
 [](){#ref-slurm-partitions}
 ## Partitions
