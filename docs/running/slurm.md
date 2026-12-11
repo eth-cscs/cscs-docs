@@ -72,15 +72,15 @@ $ sbatch --account=g123 ./job.sh
 A job that is submitted when the nodes of its partition are busy waits in the queue.
 Slurm gives every waiting job a priority, a number that it calculates again every few minutes, and starts the jobs with the highest priority first as nodes become free.
 
-!!! agents "Ask a coding agent why your job is waiting"
-    The [`cscs-cluster-probes` agent skill][ref-agents-skills] reads the reason, the priority and the fair share of your jobs on the cluster, and explains what they mean for you.
+!!! agents "Ask a coding agent about your jobs"
+    The [`cscs-cluster-probes` agent skill][ref-agents-skills] evalutes different sources for information about your jobs, to explain your job status.
     With the skill installed, ask your agent a question like:
 
     > why is my job 1234567 waiting in the queue for over 24 hours?
 
 ### Why a job is pending
 
-The last column of `squeue` gives the reason that a pending job is not running.
+The `REASON` column of `squeue` gives the reason why a pending job is not running.
 
 ```console title="the reason that each of your pending jobs is waiting"
 $ squeue --me --states=PENDING --format="%.10i %.10P %.6D %.11l %.20V %r"
@@ -91,16 +91,13 @@ $ squeue --me --states=PENDING --format="%.10i %.10P %.6D %.11l %.20V %r"
 
 The reasons fall into two groups.
 
-A job with one of the following reasons is ready to run, and is waiting for nodes.
-These jobs are started in the order of their priority.
+A job with one of the following reasons is ready to run, and is waiting for nodes, and will be started in order of priority.
 
 | Reason | The job is waiting because |
 |---|---|
 | `Priority` | jobs with a higher priority are waiting for the same nodes |
 | `Resources` | it is among the next jobs to start, and the nodes that it needs are not free yet |
 | `QOSGrpNodeLimit` | the jobs of its partition already hold all the nodes that the partition can use, see [QoS limits][ref-slurm-partitions-qos] |
-
-Slurm sets the reason when it last looked at the job, so two jobs that wait for the same nodes can show different reasons from this group.
 
 A job with any other reason is waiting for something else, and neither its priority nor the time that it has waited changes when it starts.
 The most common are:
@@ -111,24 +108,23 @@ The most common are:
 | `DependencyNeverSatisfied` | a job that it depends on failed or was cancelled: the job will never start, cancel it |
 | `BeginTime` | its start time (`--begin`) is in the future |
 | `JobHeldUser` | you held it: release it with `scontrol release <jobid>` |
-| `QOSMaxJobsPerUserLimit`, `MaxJobsPerAccount` | you, or your project, already run as many jobs as the partition allows |
+| `QOSMaxJobsPerUserLimit`, `MaxJobsPerAccount` | you, or your project, are already running as many jobs as the partition allows |
 | `JobArrayTaskLimit` | the job array already runs as many tasks as its own limit (`--array=0-99%4`) allows |
 | `InvalidQOS` | the job cannot run with its account in this partition, for example because the project has no budget left: the job will not start |
 
 [](){#ref-slurm-priority-factors}
 ### How the priority is calculated
 
-The priority of a job is the sum of a few numbers.
-Between two jobs in the same partition, only two of them differ.
+The priority of a job is the sum of a few numbers, of which two differ over time for jobs:
 
-Fair share
-:   compares what your project has used with the share of the cluster that its allocation gives it.
+**Fair share**
+:   Compares how much of your project's allocation has been used.
     A project that has used less than its share gets a higher value, and one that has used more gets a lower value, so that every project can use its allocation over the allocation period.
     It is calculated for the project, not for each person: every job of a project gets the same value, whoever submits it and however much they have used themselves.
     The value rises again as the other projects use their share, and when the usage of all projects is reset at the start of a new accounting period.
 
-Age
-:   grows for as long as the job is ready to run and waiting, up to a maximum.
+**Age**
+:   Grows for as long as the job is ready to run and waiting, up to a maximum.
     It makes sure that the jobs of a project that is ahead of its share are delayed, not blocked.
     A job that waits for a dependency or a start time, or that is held, does not gain age.
 
@@ -156,7 +152,7 @@ This explains two things that can look wrong at first.
   When such a project submits many jobs at once, they can take most of the nodes of a partition for as long as it takes to run them.
 
 A job that is running is not stopped to make room for a job with a higher priority.
-The exception is a partition whose jobs can be preempted, which is described on the page of each [cluster][ref-alps-clusters].
+The exception is a partition whose jobs can be *preempted*, which is described on the page of each [cluster][ref-alps-clusters].
 So a project can have jobs running that started before your job was submitted, while your job has a higher priority than its waiting jobs.
 
 ??? question "When will my job start?"
