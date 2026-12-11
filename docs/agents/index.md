@@ -14,6 +14,7 @@ They work in the same way whether the agent runs on Alps, or on your own compute
 | Skill | What it does |
 |-------|--------------|
 | `cscs-alps` | Orients an agent on Alps: which cluster and CPU architecture it is on, where files should go, and how to get software with uenv and the Container Engine instead of modules. |
+| `cscs-filesystem` | Explains the [file systems][ref-storage-fs] of Alps: which ones a cluster mounts, what the paths on Capstor, Iopsstor and Ritom are for, and how to read the output of [`quota`][ref-storage-quota-cli] and check how much space and how many files are left. |
 | `cscs-cluster-probes` | Looks up how a cluster is configured and what it is doing now: partitions and their limits, QoS, node hardware and features, file systems, tool versions, idle nodes, pending jobs, and which partitions you can submit to. It also explains why a job is waiting: its priority, the fair share of your project and of others, and how long jobs have waited lately. |
 | `build-uenv-stackinator` | Builds a [uenv][ref-uenv] with Stackinator and Spack: writing and editing recipes, configuring and running the build, fixing build and runtime problems, and testing the image, including with the CSCS ReFrame test suite. |
 | `cscs-ci` | Works with [CSCS CI/CD][ref-cicd]: checking the status of pipelines, fetching their logs, triggering them from pull requests, and writing their configuration. |

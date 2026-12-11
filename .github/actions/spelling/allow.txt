@@ -513,3 +513,6 @@ usagedate
 inodeshardquota
 inodessoftquota
 backfilled
+chgrp
+pycache
+viminfo

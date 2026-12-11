@@ -187,8 +187,9 @@ The `usage`, `access`, `jobs`, `fairshare` and `waits` probes are only available
 
 ## Not covered
 
-Quota and how full a file system is, the remaining budget of a project (the user sees it at <https://portal.cscs.ch>), who held the nodes at a time in the past, scratch cleanup and backup policies, and the intended purpose of each partition.
-For policies, read the cluster and storage pages of the documentation.
+Quota and how full a file system is, scratch cleanup and backup policies, the remaining budget of a project (the user sees it at <https://portal.cscs.ch>), who held the nodes at a time in the past, and the intended purpose of each partition.
+For file systems and quota, use the `cscs-filesystem` skill if it is installed.
+For other policies, read the cluster and storage pages of the documentation.
 
 ## Updates
 

@@ -44,9 +44,9 @@
 
 -   :fontawesome-solid-circle-question: __Troubleshooting__
 
-    Answers to common issues and questions.
+    Error messages and their causes, such as `Disk quota exceeded` and files missing from Scratch.
 
-    :octicons-arrow-right-24: [common questions][ref-storage-troubleshooting]
+    :octicons-arrow-right-24: [Known issues][ref-storage-troubleshooting]
 
 </div>
 
@@ -247,33 +247,46 @@ There are two types of quota:
 
 You can check your storage quotas with the command `quota` on the front-end system Ela (`ela.cscs.ch`) and the login nodes of [Daint][ref-cluster-daint], [Santis][ref-cluster-santis], [Clariden][ref-cluster-clariden] and [Eiger][ref-cluster-eiger].
 
-The tool shows available capacity and used capacity for each file system that you have access to.
-If you are in multiple projects, information for the [Store][ref-storage-store] path for each project that you are a member of will be shown.
+!!! agents "Let a coding agent check your quota"
+    The [`cscs-filesystem` agent skill][ref-agents-skills] tells an agent which file systems a cluster mounts, what each path is for, and how to read the output of `quota`.
 
-??? example "Checking your quota on Ela"
+The tool prints one row for each path that you have access to on Alps, with the capacity used and the number of files used, the limit of each, and the grace period left if a [soft quota][ref-storage-quota-types] is exceeded.
+If you are in multiple projects, the [Store][ref-storage-store] path of each project that you are a member of is shown.
+
+??? example "Checking your quota on Eiger"
     ```console
-    $ ssh user@ela.cscs.ch
+    $ ssh eiger.alps.cscs.ch
     $ quota
     Retrieving data ...
 
     User: user
-    Usage data updated on: 2025-05-21 11:10:02
-    +------------------------------------+--------+--------+------+---------+--------+------+-------------+----------+------+----------+-----------+------+-------------+
-    |                                             |        User quota       |          Proj quota         |         User files         |    Proj files    |             |
-    +------------------------------------+--------+--------+------+---------+--------+------+-------------+----------+------+----------+-----------+------+-------------+
-    | Directory                          | FS     |   Used |    % |   Grace |   Used |    % | Quota limit |     Used |    % |    Grace |      Used |    % | Files limit |
-    +------------------------------------+--------+--------+------+---------+--------+------+-------------+----------+------+----------+-----------+------+-------------+
-    | /iopsstor/scratch/cscs/user        | lustre |  32.0G |  0.1 |       - |      - |    - |       50.0T |     7746 |  0.0 |        - |         - |    - |    50000000 |
-    | /capstor/users/cscs/user           | lustre |   3.2G |  6.4 |       - |      - |    - |       50.0G |    14471 |  2.9 |        - |         - |    - |      500000 |
-    | /capstor/store/cscs/director2/g33  | lustre |   1.9T |  1.3 |       - |      - |    - |      150.0T |   146254 | 14.6 |        - |         - |    - |     1000000 |
-    | /capstor/store/cscs/cscs/csstaff   | 263.9T | 88.0 |      - |    - |      300.0T | 18216778 | 91.1 |         - |    - |    20000000 |
-    | /capstor/scratch/cscs/user         | lustre | 243.0G |  0.2 |       - |      - |    - |      150.0T |   336479 | 33.6 |        - |         - |    - |     1000000 |
-    | /vast/users/cscs/user              | vast   |  11.7G | 23.3 | Unknown |      - |    - |       50.0G |    85014 | 17.0 |  Unknown |         - |    - |      500000 |
-    +------------------------------------+--------+--------+------+---------+--------+------+-------------+----------+------+----------+-----------+------+-------------+
+    Usage data updated on: 2026-12-03 10:34:11
+    +------------------------------------+--------+--------+------+--------+--------------+----------+------+----------+-------------+
+    |                                             |                 Quota                 |                  Files                   |
+    +------------------------------------+--------+--------+------+--------+--------------+----------+------+----------+-------------+
+    | Directory                          | FS     |   Used |    % |  Grace | Quota limit  |     Used |    % |   Grace  | Files limit |
+    +------------------------------------+--------+--------+------+--------+--------------+----------+------+----------+-------------+
+    | /iopsstor/scratch/cscs/user        | LUSTRE |  49.8G |  0.1 |      - |        50.0T |      513 |  0.0 |    -     |    50000000 |
+    | /capstor/store/cscs/mch/s83c       | LUSTRE |   1.7T |  1.1 |      - |       150.0T |   490926 | 49.1 |    -     |     1000000 |
+    | /capstor/store/cscs/director2/g33  | LUSTRE |  84.8T | 56.6 |      - |       150.0T |   993573 | 99.4 |    -     |     1000000 |
+    | /capstor/store/cscs/director2/g174 | LUSTRE |   9.6T |  6.4 |      - |       150.0T |   535490 | 53.5 |    -     |     1000000 |
+    | /capstor/store/cscs/cscs/public    | LUSTRE | 653.8G |  6.4 |      - |        10.0T |   657533 | 65.8 |    -     |     1000000 |
+    | /capstor/scratch/cscs/user         | LUSTRE | 120.3G |  0.1 |      - |       150.0T |     6524 |  0.7 |    -     |     1000000 |
+    | /capstor/archive/cscs/mch/s83c     | LUSTRE |   4.0K |  0.0 |      - |       150.0T |        1 |  0.0 |    -     |     1000000 |
+    +------------------------------------+--------+--------+------+--------+--------------+----------+------+----------+-------------+
+    | /vast/users/cscs/user              | VAST   |  24.3G | 48.6 |        |        50.0G |   431328 | 86.3 |    -     |      500000 |
+    | /ritom/scratch/cscs/user           | VAST   |   3.6T |  1.3 |        |       272.8T |   423610 |  4.2 |    -     |    10000000 |
+    +------------------------------------+--------+--------+------+--------+--------------+----------+------+----------+-------------+
     ```
 
-
-    Here the user is in two projects, namely `g33` and `csstaff`, for which the quota for their respective paths in `/capstor/store` are reported. Note that the path `/vast/users/cscs/user` is mounted at `/users/user` (i.e. `$HOME`) on Alps.
+    * The usage data is a snapshot taken at the time printed in `Usage data updated on`, and can be several days old.
+    * The data is read from the storage systems, not from the cluster where `quota` runs, so every cluster prints the same table, which can include paths that are not mounted on that cluster.
+      For example, `/ritom/scratch` is listed on Santis, which does not mount it.
+    * The paths are those of the storage systems, which can differ from the mount points on the clusters: `/vast/users/cscs/user` is mounted at `/users/user` (i.e. `$HOME`).
+    * For Scratch and Home, `Used` is your own usage.
+      For Store, it is the usage of the whole project, by all of its members: here the user is in the projects `s83c`, `g33` and `g174`.
+    * The units are binary: `T` is TiB and `G` is GiB, so the limit of `272.8T` on Ritom scratch is 300 TB.
+    * Check both the capacity and the number of files: here the Store path of `g33` uses 56.6% of its capacity, but 99.4% of its files.
 
 [](){#ref-storage-backup}
 ## Backup
@@ -360,17 +373,140 @@ In addition to the automatic deletion of old files, if occupancy exceeds 60% the
     Copy the data to a file system designed for file storage that does not have a cleanup policy, for example [Store][ref-storage-store].
 
 [](){#ref-storage-troubleshooting}
-## Frequently asked questions
+## Known issues
 
-??? question "My files are gone, but the directories are still there"
-    When the [cleanup policy][ref-storage-cleanup] is applied on Lustre file systems, the files are removed, but the directories remain.
+??? warning "`Disk quota exceeded`"
+    Messages like `mkdir: cannot create directory 'test': Disk quota exceeded` or `OSError: [Errno 122] Disk quota exceeded` mean that one of the two [quotas][ref-storage-quota] of the file system has been reached: capacity, or the number of files (inodes).
+    The message does not say which one, and the limit on the number of files is often reached first.
+    Run [`quota`][ref-storage-quota-cli], find the row of the path that the write failed on, and check the `%` of both `Quota` and `Files`.
 
-??? question "What do messages like `mkdir: cannot create directory 'test': Disk quota exceeded` mean?"
-    You have run out of quota on the target file system.
-    Consider deleting unneeded files, or moving data to a different file system.
-    Specifically, if you see this message when using [Home][ref-storage-home], which has a relatively small 50 GB limit, consider moving the data to your project's [Store][ref-storage-store] path.
+    * Directories and symbolic links count as files.
+      Count them all with `du --inodes` or `find . | wc -l`, not with `find . -type f`.
+    * On [Store][ref-storage-store], the quota is shared by all members of the project, and new projects often have a small limit on the number of files.
+    * On [Scratch][ref-storage-scratch], the [soft quota][ref-storage-quota-types] becomes a hard quota when the two-week grace period ends: `quota` then shows `expired` in the `Grace` column.
+
+    Delete the files that you no longer need, then pack directories of small files that are not in use with `tar`, or as [SquashFS images][ref-guides-storage-venv].
+    If the limit on files has been reached exactly, delete some files before creating the archive, which is a new file too.
+    The PI of a project can ask the [Service Desk](https://support.cscs.ch) for more capacity or files on Store, with a justification.
+
+??? warning "Home is full: JupyterLab, VS Code or vim fail"
+    Many tools write to [Home][ref-storage-home] by default, so a full Home often shows up as another error:
+
+    * JupyterLab does not start: `Spawn failed: Server at ... didn't respond in 300 seconds`;
+    * VS Code cannot connect to a cluster, although `ssh` to the same cluster works, because it cannot install its server in `~/.vscode-server`;
+    * vim prints `E138: Can't write viminfo file` or `E509: Cannot create backup file`;
+    * a batch job that writes its output to Scratch fails with `Disk quota exceeded`, because a cache or a log is written to Home.
+
+    In the output of `quota`, Home is the row `/vast/users/cscs/$USER`.
+    Its limits are 50 GB and 500,000 files, the same for all users.
+    The usual causes are caches (`~/.cache`, for example of pip and Hugging Face), Python and conda environments, old versions of the VS Code server, and core dumps.
+
+    ```console title="Find the directories in Home with the most files"
+    $ du --inodes --one-file-system --max-depth=1 $HOME | sort -n | tail
+    ```
+
+    Replace `--inodes` with `-h`, and `sort -n` with `sort -h`, to find the largest directories instead.
+    Move environments and data to [Scratch][ref-storage-scratch] or [Store][ref-storage-store], and point caches to Scratch, for example with the variables `PIP_CACHE_DIR`, `UV_CACHE_DIR` and `HF_HOME`.
+
+??? warning "VS Code: `Unknown system error -122`"
+    A message such as `Failed to save '<file>': Unable to write file ... Unknown system error -122` means `Disk quota exceeded`: the file system that the file is on, often the [Store][ref-storage-store] of a project, has reached its quota.
+    The file can be left empty by the failed save.
+    Recover its contents from version control, from the [backup][ref-storage-backups] of Store or the [snapshots][ref-storage-snapshots] of Home, then free space and save again.
+
+??? warning "Slurm job fails with `RaisedSignal:53` and writes no output"
+    A job that fails with `JobState=FAILED Reason=RaisedSignal:53(Real-time_signal_19)`, and leaves no output file, could not create its output or error file.
+    The usual cause is that the file system of the output path has reached its quota.
+    Check with `quota`, and try `touch` in the output directory.
+
+??? warning "`sbatch: error: cli_filter plugin terminated with error`"
+    Slurm checks the quotas of the user when a job is submitted, and refuses the job if one is exceeded, for example:
+
+    ```console
+    $ sbatch job.sh
+    user "<user>" scratch inode quota exceeded on /capstor/scratch/cscs
+    sbatch: error: cli_filter plugin terminated with error
+    ```
+
+    The message names the file system, which might not be the one that `$SCRATCH` points to.
+    Delete or pack files on that file system to go below the quota.
+
+    Without a message about a quota, this error has another cause, such as a project without an allocation on the cluster.
+
+??? warning "`quota` still shows the old usage after deleting files"
+    `quota` prints a snapshot of the usage, taken at the time shown after `Usage data updated on`.
+    The snapshot is usually updated every hour, but can be several days old.
+    The limits are enforced on the current usage, not on the snapshot.
+
+    On Lustre ([Capstor][ref-alps-capstor] and [Iopsstor][ref-alps-iopsstor]), `lfs quota` prints the current usage of Scratch.
+    Run it on the mount point:
+
+    ```console title="Current usage of Scratch on Capstor"
+    $ lfs quota -h -u $USER /capstor/scratch/cscs
+    ```
+
+    The limit is printed as `0k` with `using default block quota setting`: the default limit applies, which is the one shown by `quota`.
+
+??? warning "Files deleted from Scratch although they were in use"
+    The [cleanup][ref-storage-cleanup] deletes files whose last access is older than the retention period, and leaves the directories in place.
+    Some ways of using files do not update their access time, so files that are in use can be deleted:
+
+    * Files unpacked from an archive, or installed by `conda`, `pip` and similar tools, can keep the time stamps of the original files, which can be years old.
+      They can then be deleted within a day.
+      Use `tar --touch` when unpacking, as described in [Quota][ref-storage-quota].
+    * Reading a file through a read-only mount in a container does not update its access time.
+    * Python reads the compiled `.pyc` files in `__pycache__`, not the `.py` files beside them, so the source files of a Python environment are deleted although the environment is used every day.
+
+    A Python environment on Scratch that has lost files fails with errors such as `Fatal Python error: init_fs_encoding: failed to get the Python codec of the filesystem encoding`, or cannot import a module of the standard library.
+
+    Files deleted from Scratch cannot be recovered: there are no backups or snapshots.
+    Do not update access times to keep files: this is [not allowed][ref-storage-cleanup].
+    Keep software, Python environments and data that must be kept in [Store][ref-storage-store], or pack them as [SquashFS images][ref-guides-storage-venv], and copy the results of jobs to Store when they finish.
+
+??? warning "`ls` hangs, or `Permission denied` on your own Scratch"
+    Commands such as `ls`, `cd`, `du` and `rsync` that hang on `/capstor` or `/iopsstor`, while Home works, are caused by a problem of the storage system.
+    So is `Permission denied` on directories that you own, such as `ls: cannot open directory '/capstor/scratch/cscs/<user>': Permission denied`.
+    Other signs are processes that ignore `kill -9`, jobs that stay in the `CG` (completing) state, and the errors `Cannot send after transport endpoint shutdown` and `Input/output error`.
+
+    Check [status.cscs.ch](https://status.cscs.ch), and do not change the permissions of your files.
+    Processes that hang continue when the file system recovers.
+    If no incident is announced, contact the [Service Desk](https://support.cscs.ch) with the time, the node names, the job IDs and the paths.
+
+??? warning "Login hangs after the welcome message"
+    If `ssh` prints the welcome message but no prompt, the login scripts could be waiting for [Capstor][ref-alps-capstor], which they read to set `$STORE`, during a problem of the storage system.
+    Pressing Ctrl+C usually gives a prompt.
+    Check [status.cscs.ch](https://status.cscs.ch).
+
+??? warning "`Permission denied` on the Store of a project"
+    If `ls -ld` shows the Store path of the project with the permissions `d---------`, access to it has been closed, which happens when the project ends.
+    If the project is still active, contact the [Service Desk](https://support.cscs.ch).
+    The data of a project that has ended is kept for three months: copy what you need before then.
+
+??? warning "`Permission denied` on files of other members of the project"
+    Files in [Store][ref-storage-store] belong to the user who created them, and are only shared if they belong to the group of the project and have group permissions.
+    The owner of the files can give access to the project:
+
+    ```console title="Share a directory with the project g152"
+    $ chgrp -R g152 <directory>
+    $ chmod -R g+rwX <directory>
+    ```
+
+    If the owner has left the project, the PI can ask the [Service Desk](https://support.cscs.ch) to change the permissions.
+    To check which group new files get, run `id -gn` before creating them.
+
+??? warning "`$STORE` contains a `*`"
+    A value such as `/capstor/store/cscs/*/g152` means that your primary project, the group printed by `id -gn`, has no path on Store.
+    Use the full path of the Store of another of your projects, or ask the PI to request space on Store for the project.
+
+??? warning "`Could not chdir to home directory /users/<user>: No such file or directory`"
+    Home and Scratch are created by an automated process after you accept the invitation to a project, which can take an hour or more.
+    If they are still missing after a few hours, contact the [Service Desk](https://support.cscs.ch).
+
+??? warning "Files deleted from Store by mistake"
+    Ask the [Service Desk](https://support.cscs.ch) to restore them from the [backup][ref-storage-backups] as soon as possible.
+    The backup runs once a day, so a file that was created and deleted on the same day might not be in it.
+    Any member of a project can delete its files: to protect data that is finished, remove the write permission of the group with `chmod -R g-w <directory>`.
 
 !!! todo
-    FAQ question: [writing with specific group access](https://confluence.cscs.ch/spaces/KB/pages/276955350/Writing+on+project+if+you+belong+to+more+than+one+group)
+    Known issue: [writing with specific group access](https://confluence.cscs.ch/spaces/KB/pages/276955350/Writing+on+project+if+you+belong+to+more+than+one+group)
 
 
