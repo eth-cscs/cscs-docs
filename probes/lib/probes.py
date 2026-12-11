@@ -1022,9 +1022,8 @@ REASONS = OrderedDict([
     ("Resources", "Ready to run and among the next to start in the partition, when nodes become free."),
     ("QOSGrpNodeLimit", "Ready to run. The jobs of the QoS hold all the nodes that it allows (usage probe, "
                         "qos_nodes). Nodes are given in order of priority as running jobs end: see queue[].ahead."),
-    ("InvalidQOS", "The QoS of the job cannot be used by this account or in this partition. The job will not "
-                   "start. If the QoS is one that blocks jobs (partitions probe, qos.<name>.blocks_jobs), "
-                   "the project was stopped, usually because its budget is used up."),
+    ("InvalidQOS", "The QoS of the job cannot be used by its account or in its partition. The job will not "
+                   "start as it is."),
     ("MaxJobsPerAccount", "The account already runs as many jobs as its QoS allows. Starts when one ends."),
     ("QOSMaxJobsPerUserLimit", "The user already runs as many jobs as the QoS allows. Starts when one ends."),
     ("JobArrayTaskLimit", "The job array already runs as many tasks as its own limit (%N) allows."),
@@ -1050,6 +1049,13 @@ def reason_means(reason):
     if "held" in reason.lower():
         return "Held after it failed to start. Ask the service desk if it was not held on purpose."
     return None
+
+
+STOPPED = ("The project of the job is stopped: the only QoS that its account has now lets no job run. The "
+           "job will not start, whatever its reason says, until the project is allowed to run jobs again.")
+STALE_QOS = ("The job has a QoS that its account no longer has (see account_qos): the QoS of the project was "
+             "changed after the job was submitted. The job will not start as it is. Submit it again, to one "
+             "of account_partitions, or set its QoS with `scontrol update JobId=<id> QOS=<qos>`.")
 
 
 def job_ids(job):
@@ -1100,6 +1106,11 @@ def build_jobs(system, source, publish):
     queue = load_queue(system)
     priorities = slurm.load_sprio(system.run("sprio", slurm.SPRIO, required=False))
     priority = build_priority(system)
+    qos = slurm.load_qos(system.run("sacctmgr-qos", slurm.SACCTMGR_QOS))
+    partitions = slurm.load_partitions(system, "live")
+
+    def blocked(name):
+        return name in qos and slurm.qos_blocked(qos[name])
 
     if asked:
         selected = [job for job in queue if job_ids(job) & set(asked)]
@@ -1117,9 +1128,27 @@ def build_jobs(system, source, publish):
         for job in past:
             found |= job_ids(job)
 
+    # The QoS that the account of each pending job has now. A project is
+    # stopped by replacing the QoS of its account with one that lets no job
+    # run. The jobs that it had in the queue keep the QoS that they were
+    # submitted with, and Slurm shows them with a reason that reads as if they
+    # only had to wait their turn.
+    accounts = sorted(set(job["account"] for job in selected if job["state"] == "PENDING"))
+    account_qos = {}
+    if accounts:
+        cluster = system.slurm_config().get("ClusterName") or system.cluster()
+        account_qos = slurm.load_account_qos(system.run(
+            "sacctmgr-account-qos", slurm.sacctmgr_account_qos(accounts, cluster), required=False))
+
     items = []
     for job in selected + past:
         pending = job["state"] == "PENDING"
+        now_qos = sorted(account_qos.get(job["account"], [])) if pending else []
+        stopped = pending and (all(blocked(name) for name in now_qos) if now_qos else blocked(job["qos"]))
+        stale = pending and bool(now_qos) and not stopped \
+            and (job["qos"] not in now_qos or blocked(job["qos"]))
+        meaning = STOPPED if stopped else STALE_QOS if stale else reason_means(job.get("reason"))
+        open_qos = [name for name in now_qos if not blocked(name)]
         since = job["eligible"] or job["submitted"]
         until = now if pending else job["start"] or job.get("end")
         item = OrderedDict([
@@ -1128,11 +1157,17 @@ def build_jobs(system, source, publish):
             ("account", job["account"]),
             ("partitions", job["partitions"]),
             ("qos", job["qos"]),
+            ("project_stopped", stopped),
+            ("account_qos", now_qos),
+            ("account_partitions", sorted(
+                p["name"] for p in partitions
+                if open_qos and (p["allowqos"] is None or set(open_qos) & set(p["allowqos"]))
+                and (p["allowaccounts"] is None or job["account"] in p["allowaccounts"]))),
             ("nodes", job["nodes"]),
             ("time_limit", slurm_time(job["time_limit"])),
             ("state", job["state"]),
             ("reason", job.get("reason")),
-            ("reason_means", reason_means(job.get("reason"))),
+            ("reason_means", meaning),
             ("submitted", iso(job["submitted"])),
             ("eligible", iso(job["eligible"])),
             ("waited_hours", hours(max(until - since, 0)) if since and until else None),
@@ -1196,6 +1231,20 @@ JOBS = Probe(
         ("jobs[]", "One entry for each job. A job array with pending tasks is one entry (123_[0-9]); "
                    "ask for 123 to get all its tasks, running and past ones too."),
         ("jobs[].mine", "Whether the job belongs to the person running the probe. Owners are not named."),
+        ("jobs[].qos", "The QoS that the job was submitted with. It does not change when the QoS of its "
+                       "account is changed later."),
+        ("jobs[].project_stopped", "For a pending job: true if its account now has only a QoS that lets no "
+                                   "job run. CSCS gives such a QoS (stop) to a project that is stopped, for "
+                                   "example because it has used its budget or has ended. The job will not "
+                                   "start, whatever its reason: Slurm shows MaxJobsPerAccount, "
+                                   "QOSMaxJobsPerUserLimit or InvalidQOS. Its priority does not matter."),
+        ("jobs[].account_qos", "For a pending job: the QoS that its account has now. If the QoS of the job "
+                               "is not one of them, or is one that lets no job run while the account has "
+                               "others, the job will not start as it is (reason InvalidQOS, or a limit on "
+                               "jobs): the project was stopped, given a QoS of reduced priority, or "
+                               "started again, after the job was submitted. Empty if not known."),
+        ("jobs[].account_partitions", "For a pending job: the partitions in which the account can run "
+                                      "jobs with the QoS that it has now. Empty if the project is stopped."),
         ("jobs[].time_limit", "Longest that the job may run, as [days-]hh:mm:ss. Shorter jobs are "
                               "backfilled more easily."),
         ("jobs[].reason", "Why a pending job is not running, as squeue gives it. Slurm sets it when it "

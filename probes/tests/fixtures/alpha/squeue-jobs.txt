@@ -4,3 +4,5 @@ normal|PENDING|QOSGrpNodeLimit
 normal|PENDING|QOSGrpNodeLimit
 normal,debug|PENDING|Priority
 debug|RUNNING|None
+normal|PENDING|MaxJobsPerAccount
+normal|PENDING|InvalidQOS

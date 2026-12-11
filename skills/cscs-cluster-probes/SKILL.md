@@ -44,7 +44,7 @@ The probe needs only Python 3.6 and the Slurm commands of the cluster.
 | Which partition should a job use, and what are its limits? | `partitions` | `nodes.usable`, `job_nodes.max`, `job_node_minutes.max`, `time` |
 | Can this user submit to a partition, and with which account and QoS? | `access` | `partitions[].can_submit`, `reason`, `accounts`, `qos` |
 | Why was a job rejected at submission? | `access`, `partitions` | `reason`; `job_nodes.max`, `job_node_minutes.max` and `time.max` against the request; `qos.<name>.deny_on_limit` |
-| Why is a job pending? | `jobs`, `usage` | `jobs[].reason`, `reason_means`, `queue[].ahead`; `qos_nodes` of the partition |
+| Why is a job pending? | `jobs`, `usage` | `jobs[].project_stopped` and `account_qos` first; then `reason`, `reason_means`, `queue[].ahead`; `qos_nodes` of the partition |
 | Why does my job wait while the jobs of another project run? | `jobs`, `fairshare` with both accounts | `queue[].priority`; `usage_to_share` and `fairshare_factor` of each account; `partitions` of the other account |
 | Is one user or project holding the partition? | `usage` | `running.largest_user_nodes`, `running.by_account`, against `qos_nodes.limit` |
 | Is it normal to wait this long? | `waits`, `fairshare` | `median` and `over_24h` of the partition, of the account, and `longest_waits` |
@@ -79,7 +79,27 @@ The probe needs only Python 3.6 and the Slurm commands of the cluster.
 
 ## Why a job waits
 
-A pending job is in one of two groups, and `jobs[].reason_means` says which.
+First look at `jobs[].project_stopped`.
+If it is true, the project of the job is stopped: its account now has only a QoS, `stop`, that lets no job run.
+The job will not start, and nothing else about it matters: do not explain its reason, its priority or the queue.
+
+* Slurm shows such a job with reason `MaxJobsPerAccount`, `QOSMaxJobsPerUserLimit` or `InvalidQOS`, which read as if the job only had to wait for another to end, or was submitted wrongly.
+  The job can still show the QoS that it was submitted with, such as `normal`: it is the QoS of the account (`account_qos`) that counts.
+* Tell the user that the project cannot run jobs at the moment, and that the usual causes are a budget that is used up or a project that has ended.
+  The probes do not say which.
+  The user can check the budget and the dates of the project at <https://portal.cscs.ch>, and ask the PI of the project, or <https://support.cscs.ch>.
+* If the user has another project (`access`, `fairshare`), they can submit with that account.
+* The jobs stay in the queue: tell the user to cancel the ones that they no longer need.
+
+Then compare `jobs[].qos` with `account_qos`.
+If the QoS of the job is not one that its account has now, `reason_means` says so: the QoS of the project was changed after the job was submitted, and the job will not start as it is.
+
+* The project was stopped and runs again, and the job still has the QoS `stop`.
+* The project was given a QoS of reduced priority, with which it can only use some partitions, and the job waits in another.
+
+In both cases the user submits the job again, to one of `account_partitions`.
+
+Otherwise, a pending job is in one of two groups, and `jobs[].reason_means` says which.
 
 * It is not ready: it waits for a dependency, a hold, a start time, or a limit on the number of jobs, or it has a QoS that lets no job run.
   Priority plays no part, and waiting longer does not help.

@@ -4,3 +4,5 @@
 104|104|104_[0-3]|normal|PENDING|proj1|carol|normal|1|1400|2026-03-09T12:00:00|N/A|12:00:00|QOSGrpNodeLimit
 105|105|105|normal,debug|PENDING|proj2|alice|normal|2|1190|2026-03-10T00:00:00|N/A|12:00:00|Priority
 106|106|106|debug|RUNNING|proj3|carol|normal|1|1000|2026-03-10T11:00:00|2026-03-10T11:00:00|12:00:00|None
+107|107|107|normal|PENDING|proj3|carol|stop|1|100|2026-03-01T12:00:00|N/A|12:00:00|MaxJobsPerAccount
+108|108|108|normal|PENDING|proj4|dave|normal|1|1100|2026-03-02T12:00:00|N/A|12:00:00|InvalidQOS

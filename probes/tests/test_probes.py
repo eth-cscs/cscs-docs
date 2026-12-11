@@ -338,7 +338,7 @@ class Usage(unittest.TestCase):
         self.assertEqual(normal["qos_nodes"], {"qos": "normalp", "limit": 12, "in_use": 11, "free": 1})
         self.assertEqual(normal["jobs"]["running"], 2)
         self.assertEqual(list(normal["jobs"]["pending_reasons"].items()),
-                         [("QOSGrpNodeLimit", 2), ("Priority", 1)])
+                         [("QOSGrpNodeLimit", 2), ("InvalidQOS", 1), ("MaxJobsPerAccount", 1), ("Priority", 1)])
         self.assertEqual(list(model["qos"]), ["normalp"])
 
 
@@ -407,6 +407,31 @@ class Jobs(unittest.TestCase):
         self.assertEqual((jobs["90_1"]["state"], jobs["90_1"]["started"], jobs["90_1"]["waited_hours"]),
                          ("CANCELLED", None, 24.0))
         self.assertEqual(model["not_found"], ["999"])
+
+    def test_job_of_a_stopped_project(self):
+        # proj4 was stopped after job 108 was submitted: the job still has the
+        # QoS normal, and a reason that does not say that it will never start.
+        job = build_with("jobs", jobs=["108"])["jobs"][0]
+        self.assertEqual((job["qos"], job["reason"], job["account_qos"]), ("normal", "InvalidQOS", ["stop"]))
+        self.assertTrue(job["project_stopped"])
+        self.assertIn("project of the job is stopped", job["reason_means"])
+        self.assertEqual(job["account_partitions"], [])
+        self.assertIsNone(job["queue"][0]["ahead"])
+
+    def test_job_with_a_qos_that_its_account_no_longer_has(self):
+        # proj3 runs jobs again, and job 107 still has the QoS that stopped it.
+        job = build_with("jobs", jobs=["107"])["jobs"][0]
+        self.assertEqual((job["qos"], job["reason"]), ("stop", "MaxJobsPerAccount"))
+        self.assertFalse(job["project_stopped"])
+        self.assertEqual(job["account_qos"], ["normal"])
+        self.assertIn("no longer has", job["reason_means"])
+        # `big` takes only the QoS big and stop, and only the account proj1.
+        self.assertEqual(job["account_partitions"], ["debug", "normal", "staff", "xfer"])
+
+    def test_job_of_a_project_that_runs(self):
+        job = build_with("jobs", jobs=["105"])["jobs"][0]
+        self.assertEqual((job["project_stopped"], job["account_qos"]), (False, ["normal"]))
+        self.assertIn("higher priority", job["reason_means"])
 
     def test_reasons(self):
         self.assertIn("will not start", probes.reason_means("InvalidQOS"))

@@ -108,9 +108,28 @@ The most common are:
 | `DependencyNeverSatisfied` | a job that it depends on failed or was cancelled: the job will never start, cancel it |
 | `BeginTime` | its start time (`--begin`) is in the future |
 | `JobHeldUser` | you held it: release it with `scontrol release <jobid>` |
-| `QOSMaxJobsPerUserLimit`, `MaxJobsPerAccount` | you, or your project, are already running as many jobs as the partition allows |
+| `QOSMaxJobsPerUserLimit`, `MaxJobsPerAccount` | you, or your project, are already running as many jobs as the partition allows, or your project has been [stopped][ref-slurm-priority-stopped] |
 | `JobArrayTaskLimit` | the job array already runs as many tasks as its own limit (`--array=0-99%4`) allows |
-| `InvalidQOS` | the job cannot run with its account in this partition, for example because the project has no budget left: the job will not start |
+| `InvalidQOS` | the job cannot run with its account in this partition: the job will not start there, see [stopped projects][ref-slurm-priority-stopped] |
+
+[](){#ref-slurm-priority-stopped}
+!!! warning "Jobs of a stopped project do not start"
+    A project that can no longer run jobs, for example because it has used its compute budget or has reached its end date, is given the QoS `stop`, which allows no running jobs.
+    The jobs that it has in the queue stay there, with a reason that reads as if they only had to wait for another job to end, or were submitted wrongly: `MaxJobsPerAccount`, `QOSMaxJobsPerUserLimit` or `InvalidQOS`.
+    They will not start, however long they wait.
+
+    A job keeps the QoS that it was submitted with, so look at the QoS of the account, not at that of the job:
+
+    ```console title="check the QoS of each of your accounts"
+    $ sacctmgr --noheader --parsable2 show assoc where user=$USER format=account,qos
+    g123|stop
+    g152|normal
+    ```
+
+    If an account shows `stop`, check the budget and the dates of the project in the [project management portal][ref-account-waldur], or ask the PI of the project.
+    Cancel the jobs that you no longer need with `scancel`.
+
+    For the same reason, a job that was submitted while its project was stopped does not start when the project can run jobs again: submit it again.
 
 [](){#ref-slurm-priority-factors}
 ### How the priority is calculated

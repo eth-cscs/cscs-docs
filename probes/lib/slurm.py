@@ -645,3 +645,21 @@ def load_sacct_waits(text, since):
             continue
         waits.append((parts[0], parts[1], max(start - eligible, 0)))
     return waits
+
+
+def sacctmgr_account_qos(accounts, cluster):
+    """The associations of the accounts themselves (user=), not of their users."""
+    return ["sacctmgr", "-nP", "show", "assoc", "where", "account=" + ",".join(accounts), "user=",
+            "cluster=" + cluster, "format=account,qos"]
+
+
+def load_account_qos(text):
+    """The QoS that each account has now: account -> names."""
+    accounts = {}
+    for line in text.splitlines():
+        parts = line.split("|")
+        if len(parts) < 2 or not parts[0]:
+            continue
+        names = accounts.setdefault(parts[0], [])
+        names.extend(name for name in name_list(parts[1]) or [] if name not in names)
+    return accounts
