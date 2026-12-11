@@ -97,7 +97,7 @@ A job with one of the following reasons is ready to run, and is waiting for node
 |---|---|
 | `Priority` | jobs with a higher priority are waiting for the same nodes |
 | `Resources` | it is among the next jobs to start, and the nodes that it needs are not free yet |
-| `QOSGrpNodeLimit` | the jobs of its partition already hold all the nodes that the partition can use, see [QoS limits][ref-slurm-partitions-qos] |
+| `QOSGrpNodeLimit` | the jobs of its partition already hold all the nodes that the partition can use, see [QoS limits][ref-slurm-partitions-qos]: if the job can run in another partition of the cluster, it may start sooner there |
 
 A job with any other reason is waiting for something else, and neither its priority nor the time that it has waited changes when it starts.
 The most common are:
@@ -127,9 +127,7 @@ The most common are:
     ```
 
     If an account shows `stop`, check the budget and the dates of the project in the [project management portal][ref-account-waldur], or ask the PI of the project.
-    Cancel the jobs that you no longer need with `scancel`.
-
-    For the same reason, a job that was submitted while its project was stopped does not start when the project can run jobs again: submit it again.
+    Submitting the jobs again does not help while the project is stopped.
 
 [](){#ref-slurm-priority-factors}
 ### How the priority is calculated

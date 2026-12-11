@@ -1052,10 +1052,13 @@ def reason_means(reason):
 
 
 STOPPED = ("The project of the job is stopped: the only QoS that its account has now lets no job run. The "
-           "job will not start, whatever its reason says, until the project is allowed to run jobs again.")
+           "job will not start, whatever its reason says, until the project is allowed to run jobs again. "
+           "The user finds out why it was stopped, in the portal or from the PI of the project. "
+           "Submitting the job again does not help.")
 STALE_QOS = ("The job has a QoS that its account no longer has (see account_qos): the QoS of the project was "
-             "changed after the job was submitted. The job will not start as it is. Submit it again, to one "
-             "of account_partitions, or set its QoS with `scontrol update JobId=<id> QOS=<qos>`.")
+             "changed after the job was submitted, for example because the project was stopped, or given a "
+             "reduced priority. The job will not start as it is. The user finds out what was changed and "
+             "why, in the portal or from the PI of the project, before submitting anything again.")
 
 
 def job_ids(job):

@@ -85,19 +85,17 @@ The job will not start, and nothing else about it matters: do not explain its re
 
 * Slurm shows such a job with reason `MaxJobsPerAccount`, `QOSMaxJobsPerUserLimit` or `InvalidQOS`, which read as if the job only had to wait for another to end, or was submitted wrongly.
   The job can still show the QoS that it was submitted with, such as `normal`: it is the QoS of the account (`account_qos`) that counts.
-* Tell the user that the project cannot run jobs at the moment, and that the usual causes are a budget that is used up or a project that has ended.
-  The probes do not say which.
-  The user can check the budget and the dates of the project at <https://portal.cscs.ch>, and ask the PI of the project, or <https://support.cscs.ch>.
-* If the user has another project (`access`, `fairshare`), they can submit with that account.
-* The jobs stay in the queue: tell the user to cancel the ones that they no longer need.
+* Tell the user that the project cannot run jobs at the moment, and to find out why: they can check the budget and the dates of the project at <https://portal.cscs.ch>, or ask the PI of the project.
+  The usual causes are a budget that is used up or a project that has ended, but the probes do not say which: do not guess.
+* Do not suggest submitting the jobs again, changing their QoS, or running the work with the account of another project.
+  None of it helps while the project is stopped, and what to do depends on the reason.
+* The jobs stay in the queue.
+  Whether to cancel them is for the user and the PI to decide once the reason is known.
 
 Then compare `jobs[].qos` with `account_qos`.
 If the QoS of the job is not one that its account has now, `reason_means` says so: the QoS of the project was changed after the job was submitted, and the job will not start as it is.
-
-* The project was stopped and runs again, and the job still has the QoS `stop`.
-* The project was given a QoS of reduced priority, with which it can only use some partitions, and the job waits in another.
-
-In both cases the user submits the job again, to one of `account_partitions`.
+The project may have been stopped and started again, or given a QoS of reduced priority with which it can only use some partitions (`account_partitions`).
+Explain what you see, and tell the user to check the project at <https://portal.cscs.ch>, or ask the PI, to find out what was changed and why before they submit anything again.
 
 Otherwise, a pending job is in one of two groups, and `jobs[].reason_means` says which.
 
