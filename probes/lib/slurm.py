@@ -530,8 +530,9 @@ def load_queue(text, eligible=""):
     return jobs
 
 
-SPRIO = ["sprio", "--noheader", "-o", "%i|%r|%Y|%A|%F|%Q|%P|%B|%J"]
-SPRIO_FACTORS = ("age", "fairshare", "qos", "partition", "assoc", "job_size")
+# %N is the nice value of the job, which is taken off its priority.
+SPRIO = ["sprio", "--noheader", "-o", "%i|%r|%Y|%A|%F|%Q|%P|%B|%J|%N"]
+SPRIO_FACTORS = ("age", "fairshare", "qos", "partition", "assoc", "job_size", "nice")
 
 
 def load_sprio(text):
@@ -540,7 +541,7 @@ def load_sprio(text):
     priorities = {}
     for line in text.splitlines():
         parts = [part.strip() for part in line.split("|")]
-        if len(parts) < 9 or not parts[2].isdigit():
+        if len(parts) < 10 or not parts[2].isdigit():
             continue
         entry = OrderedDict([("total", int(parts[2]))])
         for name, value in zip(SPRIO_FACTORS, parts[3:]):

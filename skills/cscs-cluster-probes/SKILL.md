@@ -48,6 +48,7 @@ The probe needs only Python 3.6 and the Slurm commands of the cluster.
 | Why does my job wait while the jobs of another project run? | `jobs`, `fairshare` with both accounts | `queue[].priority`; `usage_to_share` and `fairshare_factor` of each account; `partitions` of the other account |
 | Is one user or project holding the partition? | `usage` | `running.largest_user_nodes`, `running.by_account`, against `qos_nodes.limit` |
 | Is it normal to wait this long? | `waits`, `fairshare` | `median` and `over_24h` of the partition, of the account, and `longest_waits` |
+| Can the user get one job ahead of the others of their project? | `jobs` | `queue[].ahead.same_account`, `queue[].priority.nice`, `priority.age_points_per_day` |
 | Will a job start soon? | `jobs`, `usage` | `estimated_start`, `queue[].ahead`; `nodes.idle`, `qos_nodes.free` |
 | Why did a job that is gone wait so long? | `jobs`, `waits`, `fairshare` | `waited_hours`, `last_reason`; `longest_waits` for a project that was working off a backlog |
 | What hardware does a partition have, and which `--constraint` values exist? | `nodetypes` | `type`, `cpus`, `memory_gb`, `gres`, `features` |
@@ -113,12 +114,44 @@ When you explain a wait to a user:
 
 * give the numbers: the priority of the job and its parts, how far the project is from its share, how many jobs are ahead;
 * say what the user can change: the account that they submit with if they have several (`fairshare` without `--account` compares them), a partition with free nodes or shorter waits (`usage`, `waits`, `access`), a smaller or shorter job, which is more likely to be backfilled;
+* suggest `nice` where it fits: see [Letting a job pass with nice](#letting-a-job-pass-with-nice);
 * do not name other users.
   The probes name projects, not people, for this reason.
   Which accounts a partition allows (`allowed_accounts`) can be told to a user.
 * The share of a project and the limits of a partition are decided by CSCS and the PI of the project.
   If the user thinks that a priority is wrong, they can open a ticket at <https://support.cscs.ch>.
   How shares follow from allocations is described per platform, for example <https://docs.cscs.ch/platforms/mlp/policies/>.
+* The documentation for users is <https://docs.cscs.ch/running/slurm/#ref-slurm-priority>: point the user to it for the background.
+* Ask the user if they want to have relevant terms for their case explained, e.g. "fair share" and "QoS".
+
+## Letting a job pass with nice
+
+Fair share is per project, so the members of a project cannot raise the priority of a job.
+They can lower the priority of their other jobs, so that an urgent one passes them: the nice value of a job is taken off its priority.
+
+```console
+$ sbatch --nice=10000 job.sh
+$ scontrol update JobId=<jobid> Nice=10000
+```
+
+The first is for a new job, the second for one that is already pending.
+A user can only do this to their own jobs, and cannot set a negative value, which would raise the priority.
+Slurm may also refuse to lower a value that was set: tell the user to choose it with care.
+
+Suggest it only when jobs of the user's own project are in the way: `queue[].ahead.same_account.jobs` is above 0 for the urgent job.
+
+* If those jobs are the user's own, the user can nice them.
+* If they are of other members, the user has to ask them: the probes do not say whose they are, and the user knows their colleagues.
+* Do not suggest it when the jobs ahead are of other projects: nice on the project's other jobs then changes nothing for the urgent one.
+  Never suggest that the user asks people in other projects.
+
+A value is enough when it is larger than the difference in priority between the urgent job and the jobs that should let it pass.
+Jobs of one project differ by age only, so `priority.age_points_per_day` times the days by which the other jobs are older, with some margin, is the value to use; 10000 is a reasonable default where that is about a day.
+The jobs that are made nice also fall behind the jobs of other projects, so they start later than they would have: say so.
+`queue[].priority.nice` shows a value that is already set.
+
+Offer to write out the commands, and a short message for the user to send to the members of their project: the job that is urgent and why, and the `scontrol update` line to run for each of their pending jobs, or `--nice` to add to their submissions for as long as it is needed.
+The members can list their pending jobs with `squeue --me --states=PENDING`.
 
 ## Intended and live
 

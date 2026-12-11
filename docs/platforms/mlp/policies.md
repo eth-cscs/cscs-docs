@@ -188,6 +188,9 @@ For this reason a large allocation is often preceded by a [small project][ref-ml
 ## Users and job priority
 
 All users of a project have the same priority when running jobs, and there are no per-user limits: any member of a project can draw on the full project budget.
+How the priority of a job is calculated from the fair share of its project and the time that it has waited is described in [prioritisation and scheduling][ref-slurm-priority].
+
+The members of a project can agree among themselves which jobs go first: a member can [lower the priority of their own jobs][ref-slurm-priority-nice], so that an urgent job of a colleague starts before them.
 
 Per-user consumption can be tracked and is available through the [CSCS portal](https://portal.cscs.ch).
 

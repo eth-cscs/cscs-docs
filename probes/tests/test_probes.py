@@ -382,14 +382,18 @@ class Jobs(unittest.TestCase):
         self.assertEqual(normal["priority"]["total"], 1190)
         self.assertEqual(normal["priority"]["fairshare_factor"], 0.02)
         self.assertEqual(normal["ahead"], {"jobs": 2, "nodes": 5,
+                                           "same_account": {"jobs": 0, "nodes": 0},
                                            "by_account": [{"account": "proj1", "nodes": 5, "jobs": 2}]})
         self.assertEqual((debug["partition"], debug["ahead"]["jobs"]), ("debug", 0))
 
     def test_array_is_found_by_the_id_of_the_array(self):
         model = build_with("jobs", jobs=["104"])
         self.assertEqual([job["id"] for job in model["jobs"]], ["104_[0-3]"])
-        # Only job 103 has a higher priority.
-        self.assertEqual(model["jobs"][0]["queue"][0]["ahead"]["jobs"], 1)
+        # Only job 103 has a higher priority. It is of the same project, and
+        # its owner has taken 20 points off it with nice.
+        ahead = model["jobs"][0]["queue"][0]["ahead"]
+        self.assertEqual((ahead["jobs"], ahead["same_account"]), (1, {"jobs": 1, "nodes": 4}))
+        self.assertEqual(build_with("jobs", jobs=["103"])["jobs"][0]["queue"][0]["priority"]["nice"], 20)
 
     def test_job_that_left_the_queue_is_read_from_accounting(self):
         model = build_with("jobs", jobs=["90", "999"])

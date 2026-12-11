@@ -1083,9 +1083,12 @@ def queue_position(job, partition, queue, priorities, weights):
     if slurm.waits_for_nodes(job["reason"]) and detail["total"] is not None:
         ahead = [other for other in waiting
                  if other["id"] != job["id"] and (priority(other) or 0) > detail["total"]]
+        own = [other for other in ahead if other["account"] == job["account"]]
         entry["ahead"] = OrderedDict([
             ("jobs", len(ahead)),
             ("nodes", sum(other["nodes"] for other in ahead)),
+            ("same_account", OrderedDict([("jobs", len(own)),
+                                          ("nodes", sum(other["nodes"] for other in own))])),
             ("by_account", by_account(ahead, 3)),
         ])
     return entry
@@ -1215,6 +1218,10 @@ JOBS = Probe(
                                     "priority.weights). Only age and fairshare differ between jobs of "
                                     "the same partition and QoS. Factors are missing where sprio does "
                                     "not list the job."),
+        ("jobs[].queue[].priority.nice", "Points that the owner of the job took off its priority, with "
+                                         "`sbatch --nice=N` or `scontrol update JobId=<id> Nice=N`, to let "
+                                         "other jobs go first. 0 unless they did. Compare N with "
+                                         "priority.age_points_per_day."),
         ("jobs[].queue[].priority.fairshare_factor", "Fair-share factor of the account of the job, 0 to "
                                                      "1: fairshare points divided by their weight. Low "
                                                      "when the project has used more than its share: "
@@ -1223,6 +1230,11 @@ JOBS = Probe(
         ("jobs[].queue[].ahead", "Of those, the ones with a higher priority, which start first, their "
                                  "nodes, and the three accounts with the most. Null if the job does not "
                                  "wait for nodes. A small job can still start earlier, by backfill."),
+        ("jobs[].queue[].ahead.same_account", "The jobs ahead that are of the account of the job itself: "
+                                              "the user's own earlier jobs and those of the other members "
+                                              "of the project. They have the same fair share, so they are "
+                                              "ahead by age, and their owners can let this job pass with "
+                                              "nice."),
         ("jobs[].last_reason", "Only for a job that has left the queue: the last reason that it was "
                                "pending for, or null."),
         ("not_found", "Jobs that were asked for and are neither in the queue nor in the accounting "
