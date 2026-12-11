@@ -51,6 +51,7 @@ All file systems are shared over the network and mounted on every node.
   Many processes doing them at once slow the file system down for every user.
   The memory file systems `/dev/shm` and `/tmp` on a node are much faster for many small files in a job - and are cleaned up automatically by slurm
 * `quota` shows the use of each file system.
+  If the `cscs-filesystem` skill is installed, use it to find which file systems a cluster mounts and to read the output of `quota`.
 
 Read [File systems](https://docs.cscs.ch/storage/filesystems/) before deciding where data goes, and the [storage guide](https://docs.cscs.ch/guides/storage/) for Lustre striping, VAST settings for MPI-IO, and [Python environments as SquashFS images](https://docs.cscs.ch/guides/storage/#ref-guides-storage-venv).
 
