@@ -115,7 +115,9 @@ Unlike small projects, a large project has no preparatory period: it is expected
 
 ## Users and job priority
 
-All users of a project have the same priority when running jobs, and there are no per-user limits: any member of a project can draw on the full project budget.
+All users of a project have the same priority when running jobs, and there are no per-user limits: any member of a project can draw on the full project budget. How the priority of a job is calculated from the fair share of its project and the time that it has waited is described in [prioritisation and scheduling](<https://docs.cscs.ch/running/slurm/index.md#prioritisation-and-scheduling> "Prioritisation and scheduling").
+
+The members of a project can agree among themselves which jobs go first: a member can [lower the priority of their own jobs](<https://docs.cscs.ch/running/slurm/index.md#letting-an-urgent-job-go-first> "Letting an urgent job go first"), so that an urgent job of a colleague starts before them.
 
 Per-user consumption can be tracked and is available through the [CSCS portal](<https://portal.cscs.ch>).
 

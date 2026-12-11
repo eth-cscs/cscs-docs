@@ -6776,7 +6776,9 @@ For this reason a large allocation is often preceded by a <a class="autorefs aut
 </ul>
 <p><a href="" id="ref-mlp-policies-users"></a></p>
 <h2 id="users-and-job-priority">Users and job priority<a class="headerlink" href="#users-and-job-priority" title="Permanent link">&para;</a></h2>
-<p>All users of a project have the same priority when running jobs, and there are no per-user limits: any member of a project can draw on the full project budget.</p>
+<p>All users of a project have the same priority when running jobs, and there are no per-user limits: any member of a project can draw on the full project budget.
+How the priority of a job is calculated from the fair share of its project and the time that it has waited is described in <a class="autorefs autorefs-internal" title="Prioritisation and scheduling" href="../../../running/slurm/#prioritisation-and-scheduling">prioritisation and scheduling</a>.</p>
+<p>The members of a project can agree among themselves which jobs go first: a member can <a class="autorefs autorefs-internal" title="Letting an urgent job go first" href="../../../running/slurm/#letting-an-urgent-job-go-first">lower the priority of their own jobs</a>, so that an urgent job of a colleague starts before them.</p>
 <p>Per-user consumption can be tracked and is available through the <a href="https://portal.cscs.ch">CSCS portal</a>.</p>
 <p><a href="" id="ref-mlp-policies-appendix"></a></p>
 <h2 id="appendix-computing-compute-consumption">Appendix: computing compute consumption<a class="headerlink" href="#appendix-computing-compute-consumption" title="Permanent link">&para;</a></h2>

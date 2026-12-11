@@ -32,9 +32,9 @@
     {
       "name": "cscs-cluster-probes",
       "type": "archive",
-      "description": "Look up how a CSCS Alps cluster is configured and what it is doing now (Slurm partitions and their limits, QoS, node hardware and features, file systems, tool versions, idle nodes, pending jobs, and what the current user can submit to). Use when helping a user on a CSCS cluster choose a partition, write a job script, or understand why a job is pending or was rejected.",
+      "description": "Look up how a CSCS Alps cluster is configured and what it is doing now (Slurm partitions and their limits, QoS, node hardware and features, file systems, tool versions, idle nodes, who holds the nodes, what the current user can submit to, the priority and fair share of jobs and projects, and recent waiting times). Use when helping a user on a CSCS cluster choose a partition, write a job script, or understand why a job is pending, waits longer than the jobs of another project, or was rejected.",
       "url": "cscs-cluster-probes.tar.gz",
-      "digest": "sha256:8381e72c23bb29cae830fd16c563703bc6231aa6057da73290c53b8dd97280d1"
+      "digest": "sha256:7b3c5f32d496491f1f2c8a8bc4a8fce53ac81975f79c62532cb4be34159ab624"
     }
   ]
 }
