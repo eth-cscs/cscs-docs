@@ -310,7 +310,7 @@ class Filesystems(unittest.TestCase):
                          ["/users/$USER", "/capstor/scratch/cscs/$USER",
                           "/capstor/store/cscs/<customer>/<group_id>"])
         self.assertNotIn("alice", views.to_json(published))
-        self.assertNotIn("g100", views.to_json(published))
+        self.assertNotIn("proj0", views.to_json(published))
         self.assertEqual(build("filesystems", "live")["filesystems"][0]["path"], "/users/alice")
 
     def test_storage(self):
@@ -340,6 +340,118 @@ class Usage(unittest.TestCase):
         self.assertEqual(list(normal["jobs"]["pending_reasons"].items()),
                          [("QOSGrpNodeLimit", 2), ("Priority", 1)])
         self.assertEqual(list(model["qos"]), ["normalp"])
+
+
+    def test_who_holds_the_nodes(self):
+        normal = by_name(build("usage", "live")["partitions"])["normal"]
+        self.assertEqual(normal["running"]["nodes"], 11)
+        # One user holds 8 of the 11 nodes; the user is not named.
+        self.assertEqual(normal["running"]["largest_user_nodes"], 8)
+        self.assertEqual(normal["running"]["by_account"][0], {"account": "proj1", "nodes": 8, "jobs": 1})
+        # Three jobs are ready and wait for nodes; a job array is one job.
+        self.assertEqual((normal["waiting"]["jobs"], normal["waiting"]["nodes"]), (3, 7))
+
+
+def build_with(name, **options):
+    system = System(ALPHA)
+    system.options = options
+    return probes.PROBES[name].build(system, "live", False)
+
+
+class Jobs(unittest.TestCase):
+    def test_default_is_the_pending_jobs_of_the_user(self):
+        model = build_with("jobs")
+        self.assertEqual([job["id"] for job in model["jobs"]], ["105"])
+
+    def test_priority_weights_in_days_of_waiting(self):
+        priority = build_with("jobs")["priority"]
+        self.assertEqual(priority["weights"]["fairshare"], 2000)
+        self.assertEqual(priority["age_points_per_day"], 100)
+        # 0.1 of fair share is 200 points, which a job gains in 2 days.
+        self.assertEqual(priority["days_of_waiting_per_fairshare_tenth"], 2.0)
+        self.assertIsNone(priority["usage_half_life_days"])
+        self.assertEqual(priority["usage_reset"], "monthly")
+
+    def test_pending_job(self):
+        job = build_with("jobs", jobs=["105"])["jobs"][0]
+        self.assertEqual((job["state"], job["reason"]), ("PENDING", "Priority"))
+        self.assertIn("higher priority", job["reason_means"])
+        self.assertEqual(job["waited_hours"], 12.0)
+        # One entry for each partition that the job was submitted to.
+        normal, debug = job["queue"]
+        self.assertEqual(normal["priority"]["total"], 1190)
+        self.assertEqual(normal["priority"]["fairshare_factor"], 0.02)
+        self.assertEqual(normal["ahead"], {"jobs": 2, "nodes": 5,
+                                           "by_account": [{"account": "proj1", "nodes": 5, "jobs": 2}]})
+        self.assertEqual((debug["partition"], debug["ahead"]["jobs"]), ("debug", 0))
+
+    def test_array_is_found_by_the_id_of_the_array(self):
+        model = build_with("jobs", jobs=["104"])
+        self.assertEqual([job["id"] for job in model["jobs"]], ["104_[0-3]"])
+        # Only job 103 has a higher priority.
+        self.assertEqual(model["jobs"][0]["queue"][0]["ahead"]["jobs"], 1)
+
+    def test_job_that_left_the_queue_is_read_from_accounting(self):
+        model = build_with("jobs", jobs=["90", "999"])
+        jobs = by_name(model["jobs"], "id")
+        self.assertEqual(sorted(jobs), ["90_0", "90_1"])
+        self.assertEqual((jobs["90_0"]["state"], jobs["90_0"]["waited_hours"]), ("COMPLETED", 54.0))
+        self.assertEqual((jobs["90_0"]["last_reason"], jobs["90_0"]["time_limit"]),
+                         ("QOSGrpNodeLimit", "12:00:00"))
+        self.assertFalse(build_with("jobs", jobs=["103"])["jobs"][0]["mine"])
+        # Cancelled after a day without starting.
+        self.assertEqual((jobs["90_1"]["state"], jobs["90_1"]["started"], jobs["90_1"]["waited_hours"]),
+                         ("CANCELLED", None, 24.0))
+        self.assertEqual(model["not_found"], ["999"])
+
+    def test_reasons(self):
+        self.assertIn("will not start", probes.reason_means("InvalidQOS"))
+        self.assertIn("limit", probes.reason_means("QOSGrpCpuLimit"))
+        self.assertIsNone(probes.reason_means("SomethingNew"))
+
+
+class FairShare(unittest.TestCase):
+    def test_default_is_the_accounts_of_the_user(self):
+        model = build_with("fairshare")
+        self.assertEqual([a["account"] for a in model["accounts"]], ["proj2", "proj3"])
+
+    def test_account_ahead_of_its_share(self):
+        model = build_with("fairshare", accounts=["proj1", "proj2", "nope"])
+        accounts = by_name(model["accounts"], "account")
+        # proj2 is alone under p-proj2, which is what is compared with the others.
+        proj2 = accounts["proj2"]
+        self.assertEqual(proj2["compared_as"], "p-proj2")
+        self.assertEqual([entry["name"] for entry in proj2["path"]], ["p-proj2", "proj2"])
+        self.assertEqual((proj2["share"], proj2["usage"], proj2["usage_to_share"]), (0.1, 0.7, 7.0))
+        self.assertEqual(proj2["fairshare_factor"], 0.02)
+        self.assertTrue(proj2["member"])
+        self.assertEqual(proj2["partitions"]["normal"]["waiting_jobs"], 1)
+        proj1 = accounts["proj1"]
+        self.assertEqual((proj1["compared_as"], proj1["usage_to_share"]), ("proj1", 0.5))
+        self.assertFalse(proj1["member"])
+        self.assertEqual(proj1["partitions"]["normal"]["running_nodes"], 8)
+        self.assertEqual(model["not_found"], ["nope"])
+
+    def test_account_that_used_nothing(self):
+        proj3 = by_name(build_with("fairshare")["accounts"], "account")["proj3"]
+        self.assertEqual((proj3["usage"], proj3["level_fs"], proj3["fairshare_factor"]), (0.0, None, 1.0))
+
+
+class Waits(unittest.TestCase):
+    def test_waits(self):
+        model = build_with("waits", accounts=["proj1", "proj2"])
+        normal = by_name(model["partitions"])["normal"]
+        # A job that started before the period and one that is still pending are left out.
+        self.assertEqual((model["days"], normal["jobs"]), (7, 23))
+        self.assertEqual(normal["median"], 0.5)
+        accounts = by_name(normal["accounts"], "account")
+        self.assertEqual(accounts["proj1"]["median"], 0.5)
+        self.assertEqual((accounts["proj2"]["median"], accounts["proj2"]["over_24h"]), (52.0, 0.909))
+        self.assertEqual(normal["longest_waits"][0]["account"], "proj2")
+
+    def test_period(self):
+        normal = by_name(build_with("waits", days=30)["partitions"])["normal"]
+        self.assertEqual(normal["jobs"], 24)
 
 
 class Access(unittest.TestCase):

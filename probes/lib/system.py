@@ -13,6 +13,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 
 class ProbeError(Exception):
@@ -25,6 +26,9 @@ class System(object):
         self.fixture = fixture
         self._facts = None
         self._config = None
+        # What the person asked about: the jobs, accounts and days of --job,
+        # --account and --days. The probes that take none ignore them.
+        self.options = {}
         if fixture:
             with open(os.path.join(fixture, "facts.json")) as handle:
                 self._facts = json.load(handle)
@@ -44,8 +48,11 @@ class System(object):
                 raise ProbeError("fixture has no %s.txt" % name)
             return ""
         try:
+            # SLURM_TIME_FORMAT is set for everyone in /etc/profile.d/cscs.sh:
+            # the collectors that read times need the format of Slurm itself.
             done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  universal_newlines=True)
+                                  universal_newlines=True,
+                                  env=dict(os.environ, SLURM_TIME_FORMAT="standard"))
         except OSError as error:
             if required:
                 raise ProbeError("cannot run %s: %s" % (argv[0], error))
@@ -75,6 +82,13 @@ class System(object):
         if self.fixture:
             return self._facts.get("env", {}).get(variable, "")
         return os.environ.get(variable, "")
+
+    def now(self):
+        """The time, in seconds since the epoch. A fixture has a fixed time, so
+        that the age of its jobs does not change."""
+        if self.fixture:
+            return time.mktime(time.strptime(self._facts["now"], "%Y-%m-%dT%H:%M:%S"))
+        return time.time()
 
     def user(self):
         return self._facts["user"] if self.fixture else getpass.getuser()

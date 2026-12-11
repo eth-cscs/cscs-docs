@@ -93,6 +93,11 @@ def tables(data):
         yield name, views.to_markdown(single)
 
 
+def names_of(values):
+    """--job 1,2 --job 3 -> ["1", "2", "3"]"""
+    return [name for value in values or [] for name in value.split(",") if name]
+
+
 def show(system, source, names, fmt):
     """Print probes for the person or agent on the system. Nothing is written,
     so this can be run from a read-only checkout."""
@@ -169,6 +174,15 @@ def main():
     parser.add_argument("--output", metavar="DIR",
                         help="with --generate: write the artifacts to DIR instead of "
                              "generated/clusters/<cluster>/")
+    parser.add_argument("--job", action="append", metavar="ID",
+                        help="for the jobs probe: a job to report, instead of your pending jobs; "
+                             "repeat it or separate several with commas")
+    parser.add_argument("--account", action="append", metavar="NAME",
+                        help="for the fairshare and waits probes: an account (project) to report, "
+                             "instead of your own; repeat it or separate several with commas")
+    parser.add_argument("--days", type=int, metavar="N",
+                        help="for the waits probe: look at the jobs that started in the last N days "
+                             "(default: 7)")
     parser.add_argument("probe", nargs="*", help="the probes to print (default: those in the "
                                                  "documentation)")
     args = parser.parse_args()
@@ -182,6 +196,11 @@ def main():
         parser.error("--check needs --render")
     if args.output and not args.generate:
         parser.error("--output needs --generate")
+    for option, takers in (("job", ["jobs"]), ("account", ["fairshare", "waits"]), ("days", ["waits"])):
+        if getattr(args, option) and not set(takers) & set(args.probe):
+            parser.error("--%s needs the %s probe" % (option, " or ".join(takers)))
+    if args.days is not None and not 1 <= args.days <= 90:
+        parser.error("--days is from 1 to 90")
 
     try:
         if args.list:
@@ -192,7 +211,10 @@ def main():
         elif args.generate:
             generate(System(args.fixture), args.output)
         else:
-            show(System(args.fixture), "intended" if args.intended else "live", args.probe, args.format)
+            system = System(args.fixture)
+            system.options = {"jobs": names_of(args.job), "accounts": names_of(args.account),
+                              "days": args.days}
+            show(system, "intended" if args.intended else "live", args.probe, args.format)
     except ProbeError as error:
         sys.stderr.write("probe.sh: %s\n" % error)
         return 1

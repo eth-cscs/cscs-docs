@@ -1,2 +1,12 @@
 ClusterName             = alpha
 SLURM_CONF              = /etc/slurm/slurm.conf
+PriorityType            = priority/multifactor
+PriorityDecayHalfLife   = 00:00:00
+PriorityMaxAge          = 10-00:00:00
+PriorityUsageResetPeriod = MONTHLY
+PriorityWeightAge       = 1000
+PriorityWeightAssoc     = 0
+PriorityWeightFairShare = 2000
+PriorityWeightJobSize   = 0
+PriorityWeightPartition = 100
+PriorityWeightQOS       = 1000
