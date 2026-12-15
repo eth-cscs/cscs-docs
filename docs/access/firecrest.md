@@ -352,6 +352,11 @@ A staging area is used for external transfers and downloading/uploading a file f
 
 AI agents and coding assistants (such as Claude Desktop) can be connected to CSCS HPC systems using the **Model Context Protocol (MCP)**. The [firecrest-agent-tools](https://github.com/eth-cscs/firecrest-agent-tools) repository provides a Docker Compose configuration to run a local MCP server built on  PyFirecREST and FastMCP.
 
+
+!!! Note MCP server in an early-stage implementation.
+
+    The MCP server is currently an early-stage implementation. AI agents may submit jobs or perform operations that consume computational resources and user allocations. Always review agent-proposed actions before execution and monitor your allocation usage. We are working on improving the server with additional safeguards and resource-management mechanisms.
+
 To launch the server locally you can clone the repository, navigate to the `firecrest-mcp` directory:
 
 ```bash
@@ -377,7 +382,7 @@ Start the server:
 docker compose up
 ```
 
-The server can be stopped by interrupting it with `Ctrl+C` or:
+The server can be stopped by interrupting it with `Ctrl+C` and:
 
 ```bash
 docker compose down
