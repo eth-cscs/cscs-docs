@@ -215,7 +215,7 @@ Most coding agents benefit from being [configured][ref-inference-api-coding-agen
   </thead>
   <tbody>
     <tr>
-      <td><code>deepseek-ai/DeepSeek-V4.1-Flash-1017</code></td>
+      <td><code>deepseek-ai/DeepSeek-V4.1-Flash-1214</code></td>
       <td>1,048,576</td>
       <td>✓</td>
       <td>✓</td>
