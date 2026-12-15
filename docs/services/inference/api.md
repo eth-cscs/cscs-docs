@@ -231,6 +231,14 @@ Most coding agents benefit from being [configured][ref-inference-api-coding-agen
       <td>✓</td>
     </tr>
     <tr>
+      <td><code>moonshotai/Kimi-K3.1-Pro</code></td>
+      <td>1,048,576</td>
+      <td>✓</td>
+      <td>✓</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
       <td><code>Qwen/Qwen3.8-27B-FP8</code></td>
       <td>262,144</td>
       <td>✓</td>
