@@ -375,7 +375,7 @@ Start the server:
 docker compose up
 ```
 
-The server can be stopped by interrupting it with the `Ctrl + C` and the
+The server can be stopped by interrupting it with `Ctrl+C` or:
 
 ```bash
 docker compose down
