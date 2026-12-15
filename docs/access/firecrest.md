@@ -436,3 +436,4 @@ Once the configuration has been saved, OpenCode should automatically detect the 
 * [What are JSON Web Tokens](https://jwt.io/introduction)
 * [Python Requests](https://requests.readthedocs.io/en/master/user/quickstart)
 * [Python Async API Calls](https://docs.aiohttp.org/en/stable/)
+* [Using coding agents on Alps](https://docs.cscs.ch/guides/coding-agents/)
