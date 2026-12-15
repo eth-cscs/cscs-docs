@@ -381,9 +381,9 @@ The server can be stopped by interrupting it with `Ctrl+C` or:
 docker compose down
 ```
 
-With the local server running, you can test it with Claude Desktop. You need only to include it in your  Claude Desktop configuration file (`~/.config/Claude/claude_desktop_config.json` in Linux and `~/Library/Application Support/Claude/claude_desktop_config.json` in MacOS)
+With the local server running, you can connect it to popular MCP-compatible tools such as Claude Desktop or OpenCode. In both cases, you simply need to add the MCP server to the client's configuration file.
 
-Add the `firecrest` server under the top-level `mcpServers` block:
+The Claude Desktop configuration file is located at `~/.config/Claude/claude_desktop_config.json` in Linux and `~/Library/Application Support/Claude/claude_desktop_config.json` in MacOS. Add the firecrest server entry under the top-level mcpServers object:
 
 
 ```json
@@ -404,6 +404,23 @@ Add the `firecrest` server under the top-level `mcpServers` block:
 Save the file and restart Claude Desktop to load the MCP server connection.
 
 To Verify the setup, open *Settings* in Claude Desktop and search for `firecrest` in the search bar. The `firecrest` MCP server should now appear in the list.
+
+For OpenCode, add the following entry to the top-level mcp object in your configuration file:
+
+```json
+{
+  "mcp": {
+    "firecrest": {
+      "type": "remote",
+      "url": "http://localhost:8888/mcp",
+      "enabled": true
+    }
+  }
+}
+```
+
+Once the configuration has been saved, OpenCode should automatically detect the server. You can verify the connection by checking the MCP server list. The firecrest server should appear with the status Connected, indicated by a green dot.
+
 
 ## Further Information
 
