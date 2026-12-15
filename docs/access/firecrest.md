@@ -348,7 +348,7 @@ A staging area is used for external transfers and downloading/uploading a file f
     This option ensures that the job submitted uses the same environment as your login shell to access the system-wide profile (`/etc/profile`) or to your profile (in files like `~/.bash_profile`, `~/.bash_login`, or `~/.profile`).
 
 
-### AI agents
+### MCP server
 
 AI agents and coding assistants (such as Claude Desktop) can be connected to CSCS HPC systems using the **Model Context Protocol (MCP)**. The [firecrest-agent-tools](https://github.com/eth-cscs/firecrest-agent-tools) repository provides a Docker Compose configuration to run a local MCP server built on  PyFirecREST and FastMCP.
 
