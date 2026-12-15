@@ -369,6 +369,8 @@ OAUTH_SCOPES="firecrest-v2"
 BACKEND_API_BASE_URL=<FirecREST URL>
 ```
 
+Alternatively, you can configure your CSCS API credentials by providing your agent with the [`cscs-api-keys` skill](https://github.com/eth-cscs/cscs-docs/blob/main/skills/cscs-api-keys/SKILL.md). It will guide you through generating and securely storing your API keys, and verifying them. The MCP server can then use these credentials to authenticate requests to CSCS APIs.
+
 Start the server:
 
 ```bash
