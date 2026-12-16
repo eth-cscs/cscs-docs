@@ -215,12 +215,28 @@ Most coding agents benefit from being [configured][ref-inference-api-coding-agen
   </thead>
   <tbody>
     <tr>
+      <td><code>deepseek-ai/DeepSeek-V4.1-Flash-1214</code></td>
+      <td>1,048,576</td>
+      <td>✓</td>
+      <td>✓</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
       <td><code>google/gemma-4-31B-it</code></td>
       <td>262,144</td>
       <td>✓</td>
       <td>✓</td>
       <td></td>
       <td>✓</td>
+    </tr>
+    <tr>
+      <td><code>moonshotai/Kimi-K3.1-Pro</code></td>
+      <td>1,048,576</td>
+      <td>✓</td>
+      <td>✓</td>
+      <td></td>
+      <td></td>
     </tr>
     <tr>
       <td><code>Qwen/Qwen3.8-27B-FP8</code></td>
