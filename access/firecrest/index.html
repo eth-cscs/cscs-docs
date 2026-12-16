@@ -1447,6 +1447,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#mcp-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        MCP server
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6386,6 +6397,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#mcp-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        MCP server
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6866,6 +6888,59 @@ The rest of the client API is the same as with a personal client application.</p
 </span></code></pre></div>
 <p>This option ensures that the job submitted uses the same environment as your login shell to access the system-wide profile (<code>/etc/profile</code>) or to your profile (in files like <code>~/.bash_profile</code>, <code>~/.bash_login</code>, or <code>~/.profile</code>).</p>
 </div>
+<h3 id="mcp-server">MCP server<a class="headerlink" href="#mcp-server" title="Permanent link">&para;</a></h3>
+<p>AI agents and coding assistants (such as Claude Desktop) can be connected to CSCS HPC systems using the <strong>Model Context Protocol (MCP)</strong>. The <a href="https://github.com/eth-cscs/firecrest-agent-tools">firecrest-agent-tools</a> repository provides a Docker Compose configuration to run a local MCP server built on  PyFirecREST and FastMCP.</p>
+<div class="admonition note">
+<p class="admonition-title">MCP server in an early-stage implementation</p>
+<p>The MCP server is currently an early-stage implementation. AI agents may submit jobs or perform operations that consume computational resources and user allocations. Always review agent-proposed actions before execution and monitor your allocation usage. We are working on improving the server with additional safeguards and resource-management mechanisms.</p>
+</div>
+<p>To launch the server locally you can clone the repository, navigate to the <code>firecrest-mcp</code> directory:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/eth-cscs/firecrest-agent-tools.git
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nb">cd</span><span class="w"> </span>firecrest-agent-tools/firecrest-mcp
+</span></code></pre></div>
+<p>and create a <code>.env</code> file with your client credentials and target FirecREST server URL:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nv">OAUTH_CLIENT_ID</span><span class="o">=</span>&lt;your-client-id&gt;
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nv">OAUTH_CLIENT_SECRET</span><span class="o">=</span>&lt;your-client-secret&gt;
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nv">OAUTH_TOKEN_URL</span><span class="o">=</span>https://cscs.ch
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="nv">OAUTH_SCOPES</span><span class="o">=</span><span class="s2">"firecrest-v2"</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="nv">BACKEND_API_BASE_URL</span><span class="o">=</span>&lt;FirecREST<span class="w"> </span>URL&gt;
+</span></code></pre></div>
+<p>Alternatively, you can configure your CSCS API credentials by providing your agent with the <a href="https://github.com/eth-cscs/cscs-docs/blob/main/skills/cscs-api-keys/SKILL.md"><code>cscs-api-keys</code> skill</a>. It will guide you through generating and securely storing your API keys, and verifying them. The MCP server can then use these credentials to authenticate requests to CSCS APIs.</p>
+<p>Start the server:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>up
+</span></code></pre></div>
+<p>The server can be stopped by interrupting it with <code>Ctrl+C</code> and:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>down
+</span></code></pre></div>
+<p>With the local server running, you can connect it to popular MCP-compatible tools such as Claude Desktop or OpenCode. In both cases, you simply need to add the MCP server to the client&rsquo;s configuration file.</p>
+<p>The Claude Desktop configuration file is located at <code>~/.config/Claude/claude_desktop_config.json</code> in Linux and <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> in MacOS. Add the firecrest server entry under the top-level mcpServers object:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="p">{</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="nt">"firecrest"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"npx"</span><span class="p">,</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">        </span><span class="s2">"-y"</span><span class="p">,</span>
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">        </span><span class="s2">"mcp-remote"</span><span class="p">,</span>
+</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">        </span><span class="s2">"http://localhost:8888/mcp"</span>
+</span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="w">      </span><span class="p">]</span>
+</span><span id="__span-12-10"><a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-12-11"><a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-12-12"><a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Save the file and restart Claude Desktop to load the MCP server connection.</p>
+<p>To Verify the setup, open <em>Settings</em> in Claude Desktop and search for <code>firecrest</code> in the search bar. The <code>firecrest</code> MCP server should now appear in the list.</p>
+<p>For OpenCode, add the following entry to the top-level mcp object in your configuration file:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nt">"mcp"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">    </span><span class="nt">"firecrest"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"remote"</span><span class="p">,</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">      </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://localhost:8888/mcp"</span><span class="p">,</span>
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="w">      </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Once the configuration has been saved, OpenCode should automatically detect the server. You can verify the connection by checking the MCP server list. The firecrest server should appear with the status Connected, indicated by a green dot.</p>
 <h2 id="further-information">Further Information<a class="headerlink" href="#further-information" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://console.hpcp.cscs.ch">HPC Console</a></li>
@@ -6878,6 +6953,7 @@ The rest of the client API is the same as with a personal client application.</p
 <li><a href="https://jwt.io/introduction">What are JSON Web Tokens</a></li>
 <li><a href="https://requests.readthedocs.io/en/master/user/quickstart">Python Requests</a></li>
 <li><a href="https://docs.aiohttp.org/en/stable/">Python Async API Calls</a></li>
+<li><a href="https://docs.cscs.ch/guides/coding-agents/">Using coding agents on Alps</a></li>
 </ul>
 
 

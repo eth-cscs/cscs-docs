@@ -3052,6 +3052,86 @@ A staging area is used for external transfers and downloading/uploading a file f
 >
 > This option ensures that the job submitted uses the same environment as your login shell to access the system-wide profile (`/etc/profile`) or to your profile (in files like `~/.bash_profile`, `~/.bash_login`, or `~/.profile`).
 
+### MCP server
+
+AI agents and coding assistants (such as Claude Desktop) can be connected to CSCS HPC systems using the **Model Context Protocol (MCP)**. The [firecrest-agent-tools](<https://github.com/eth-cscs/firecrest-agent-tools>) repository provides a Docker Compose configuration to run a local MCP server built on PyFirecREST and FastMCP.
+
+> [!NOTE]
+>
+> **MCP server in an early-stage implementation**
+>
+> The MCP server is currently an early-stage implementation. AI agents may submit jobs or perform operations that consume computational resources and user allocations. Always review agent-proposed actions before execution and monitor your allocation usage. We are working on improving the server with additional safeguards and resource-management mechanisms.
+
+To launch the server locally you can clone the repository, navigate to the `firecrest-mcp` directory:
+
+```bash
+git clone https://github.com/eth-cscs/firecrest-agent-tools.git
+cd firecrest-agent-tools/firecrest-mcp
+```
+
+and create a `.env` file with your client credentials and target FirecREST server URL:
+
+```bash
+OAUTH_CLIENT_ID=<your-client-id>
+OAUTH_CLIENT_SECRET=<your-client-secret>
+OAUTH_TOKEN_URL=https://cscs.ch
+OAUTH_SCOPES="firecrest-v2"
+BACKEND_API_BASE_URL=<FirecREST URL>
+```
+
+Alternatively, you can configure your CSCS API credentials by providing your agent with the [`cscs-api-keys` skill](<https://github.com/eth-cscs/cscs-docs/blob/main/skills/cscs-api-keys/SKILL.md>). It will guide you through generating and securely storing your API keys, and verifying them. The MCP server can then use these credentials to authenticate requests to CSCS APIs.
+
+Start the server:
+
+```bash
+docker compose up
+```
+
+The server can be stopped by interrupting it with `Ctrl+C` and:
+
+```bash
+docker compose down
+```
+
+With the local server running, you can connect it to popular MCP-compatible tools such as Claude Desktop or OpenCode. In both cases, you simply need to add the MCP server to the client’s configuration file.
+
+The Claude Desktop configuration file is located at `~/.config/Claude/claude_desktop_config.json` in Linux and `~/Library/Application Support/Claude/claude_desktop_config.json` in MacOS. Add the firecrest server entry under the top-level mcpServers object:
+
+```json
+{
+  "mcpServers": {
+    "firecrest": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:8888/mcp"
+      ]
+    }
+  }
+}
+```
+
+Save the file and restart Claude Desktop to load the MCP server connection.
+
+To Verify the setup, open *Settings* in Claude Desktop and search for `firecrest` in the search bar. The `firecrest` MCP server should now appear in the list.
+
+For OpenCode, add the following entry to the top-level mcp object in your configuration file:
+
+```json
+{
+  "mcp": {
+    "firecrest": {
+      "type": "remote",
+      "url": "http://localhost:8888/mcp",
+      "enabled": true
+    }
+  }
+}
+```
+
+Once the configuration has been saved, OpenCode should automatically detect the server. You can verify the connection by checking the MCP server list. The firecrest server should appear with the status Connected, indicated by a green dot.
+
 ## Further Information
 
 - [HPC Console](<https://console.hpcp.cscs.ch>)
@@ -3064,6 +3144,7 @@ A staging area is used for external transfers and downloading/uploading a file f
 - [What are JSON Web Tokens](<https://jwt.io/introduction>)
 - [Python Requests](<https://requests.readthedocs.io/en/master/user/quickstart>)
 - [Python Async API Calls](<https://docs.aiohttp.org/en/stable/>)
+- [Using coding agents on Alps](<https://docs.cscs.ch/guides/coding-agents/>)
 
 # HPC Console
 
