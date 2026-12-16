@@ -392,7 +392,6 @@ With the local server running, you can connect it to popular MCP-compatible tool
 
 The Claude Desktop configuration file is located at `~/.config/Claude/claude_desktop_config.json` in Linux and `~/Library/Application Support/Claude/claude_desktop_config.json` in MacOS. Add the firecrest server entry under the top-level mcpServers object:
 
-
 ```json
 {
   "mcpServers": {
